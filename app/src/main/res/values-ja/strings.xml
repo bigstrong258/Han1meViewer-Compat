@@ -812,6 +812,9 @@ hanime1.me以外のドメインは、特定の時間帯にhanime1.meにリダイ
     <string name="webview_upgrade_failed">WebViewの更新に失敗しました</string>
     <string name="webview_upgrade_other_brand_hint">システム WebView を引き続き使用します。バージョンが古いと認証に失敗する可能性があります。可能であればアプリストアまたはシステム更新で WebView を更新してください。更新できない場合も、このまま本アプリをお試しいただけます。</string>
     <string name="webview_upgrade_samsung_unsupported">Samsung 端末では内蔵 WebView を使用せず、システム WebView を使用します。可能であればアプリストアまたはシステム更新で WebView を更新してください。</string>
+    <string name="webview_init_failed_fallback_restart">内蔵 WebView の初期化に失敗したため、システム WebView へ自動で切り替えました。最近使ったアプリから終了して再度開いてお試しください。</string>
+    <string name="webview_init_failed_generic">WebView の初期化に失敗しました。システムの WebView 状態を確認するか、Cookie の手動入力をお試しください。</string>
+    <string name="directory_picker_unavailable">システムのファイル選択機能が利用できないため、既定のダウンロードフォルダを使用します</string>
     <string name="switch_site">サイト切替</string>
     <string name="confirm_switch_site">サイトを切り替えますか？</string>
     <string name="site_rotation_title">サイトのドメインが変わりました</string>
