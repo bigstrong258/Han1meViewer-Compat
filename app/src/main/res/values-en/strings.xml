@@ -819,6 +819,9 @@ Recommendations are as follows:\n
     <string name="webview_upgrade_failed">WebView update failed</string>
     <string name="webview_upgrade_other_brand_hint">The system WebView will be used. Verification may fail if it is too old; update WebView through the app store or a system update when possible, or continue trying to use this app if no update is available.</string>
     <string name="webview_upgrade_samsung_unsupported">The bundled WebView is disabled on Samsung devices, so the system WebView will be used. Update it through the app store or a system update when possible.</string>
+    <string name="webview_init_failed_fallback_restart">Bundled WebView failed to initialize on this device and has been disabled automatically. Please clear the app from recents and reopen it to use the system WebView.</string>
+    <string name="webview_init_failed_generic">WebView failed to initialize. Please check Android System WebView or use manual cookie login.</string>
+    <string name="directory_picker_unavailable">System file picker is unavailable; continuing with the default download folder</string>
     <string name="switch_site">Switch Site</string>
     <string name="confirm_switch_site">Are you sure you want to switch site?</string>
     <string name="site_rotation_title">Site domain changed</string>

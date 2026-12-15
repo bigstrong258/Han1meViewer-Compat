@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -46,14 +47,11 @@ class LoginActivity : BaseActivity() {
     private var isRefreshing by mutableStateOf(true)
     private var showLoginDialog by mutableStateOf(false)
     private var isLoggingIn by mutableStateOf(false)
+    private var isPreparingWebView by mutableStateOf(true)
+    private var activeWebView by mutableStateOf<WebView?>(null)
+    private var webViewError by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        runCatching {
-            WebViewUpgradeUtil().Upgrade(this)
-        }.onFailure {
-            it.printStackTrace()
-        }
-
         super.onCreate(savedInstanceState)
         HAnalytics.logScreenView("Login", "LoginActivity")
         manualCookieLauncher = registerForActivityResult(
@@ -74,6 +72,15 @@ class LoginActivity : BaseActivity() {
             }
         }
 
+        runCatching {
+            WebViewUpgradeUtil().prepare(this) {
+                initWebView()
+            }
+        }.onFailure {
+            it.printStackTrace()
+            initWebView()
+        }
+
         setContent {
             HanimeTheme {
                 if (showLoginDialog) {
@@ -89,7 +96,14 @@ class LoginActivity : BaseActivity() {
                     onRefresh = { webView?.loadUrl(HANIME_LOGIN_URL) },
                     onShowLoginDialog = { showLoginDialog = true },
                     onOpenManualCookieInput = { openManualCookieInput() },
-                    webViewFactory = { createWebView() },
+                    isPreparingWebView = isPreparingWebView ||
+                        (activeWebView == null && webViewError == null),
+                    webViewError = webViewError,
+                    webViewFactory = {
+                        val wv = activeWebView!!
+                        (wv.parent as? ViewGroup)?.removeView(wv)
+                        wv
+                    },
                 )
             }
         }
@@ -97,10 +111,31 @@ class LoginActivity : BaseActivity() {
 
     private var webView: WebView? = null
 
+    private fun initWebView() {
+        if (isDestroyed || isFinishing) return
+        isPreparingWebView = false
+        if (webView != null) return
+        val usedBundled = WebViewUpgradeUtil.shouldUseBundledWebView(this)
+        runCatching {
+            createWebView()
+        }.onSuccess { wv ->
+            webView = wv
+            activeWebView = wv
+        }.onFailure { error ->
+            Log.e(TAG, "Failed to initialize WebView", error)
+            isRefreshing = false
+            if (usedBundled) {
+                WebViewUpgradeUtil.markBundledWebViewFailed(this, error)
+                webViewError = getString(R.string.webview_init_failed_fallback_restart)
+            } else {
+                webViewError = getString(R.string.webview_init_failed_generic)
+            }
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(): WebView {
         return WebView(this).apply {
-            webView = this
             CookieManager.getInstance().removeAllCookies(null)
             CookieManager.getInstance().flush()
             settings.javaScriptEnabled = true
@@ -170,7 +205,9 @@ class LoginActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
+        activeWebView = null
         webView?.apply {
+            (parent as? ViewGroup)?.removeView(this)
             stopLoading()
             webViewClient = WebViewClient()
             removeAllViews()

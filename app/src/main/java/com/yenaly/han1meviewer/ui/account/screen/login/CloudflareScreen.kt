@@ -1,12 +1,15 @@
 package com.yenaly.han1meviewer.ui.account.screen.login
 
 import android.webkit.WebView
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +32,8 @@ fun CloudflareScreen(
     progress: Int,
     tipText: String,
     onClose: () -> Unit,
+    isPreparingWebView: Boolean = false,
+    webViewError: String? = null,
     webViewFactory: () -> WebView,
 ) {
     HanimeScaffold(
@@ -39,12 +44,50 @@ fun CloudflareScreen(
             modifier = Modifier
                 .fillMaxSize(),
         ) {
-            AndroidView(
-                factory = { webViewFactory() },
-                modifier = Modifier.fillMaxSize(),
-            )
+            when {
+                isPreparingWebView -> {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator()
+                        Text(
+                            text = stringResource(R.string.webview_upgrade_processing),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
 
-            if (progress in 1..99) {
+                webViewError != null -> {
+                    Card(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(24.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                        ),
+                    ) {
+                        Text(
+                            text = webViewError,
+                            modifier = Modifier.padding(16.dp),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+
+                else -> {
+                    AndroidView(
+                        factory = { webViewFactory() },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            if (progress in 1..99 && !isPreparingWebView && webViewError == null) {
                 LinearProgressIndicator(
                     progress = { progress / 100f },
                     modifier = Modifier
@@ -54,20 +97,22 @@ fun CloudflareScreen(
                 )
             }
 
-            Card(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                ),
-            ) {
-                Text(
-                    text = tipText,
-                    modifier = Modifier.padding(12.dp),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    style = MaterialTheme.typography.bodySmall,
-                )
+            if (webViewError == null) {
+                Card(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                    ),
+                ) {
+                    Text(
+                        text = tipText,
+                        modifier = Modifier.padding(12.dp),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         }
     }

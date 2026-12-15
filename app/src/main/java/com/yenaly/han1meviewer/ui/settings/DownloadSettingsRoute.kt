@@ -2,6 +2,7 @@ package com.yenaly.han1meviewer.ui.settings
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -67,6 +68,7 @@ fun DownloadSettingsRouteScreen(
     val uiState = remember(settings, context) { buildDownloadSettingsUiState(settings, context) }
 
     val noDirectorySelected = stringResource(R.string.no_directory_selected)
+    val directoryPickerUnavailable = stringResource(R.string.directory_picker_unavailable)
     val storagePermissionDenied = stringResource(R.string.storage_permission_denied_toast)
     val noExportableFiles = stringResource(R.string.no_exportable_files)
     val permissionError = stringResource(R.string.permission_error)
@@ -143,7 +145,11 @@ fun DownloadSettingsRouteScreen(
             },
             onPositive = {
                 dialog = null
-                openDirectoryPicker.launch(SafFileManager.buildOpenDirectoryIntent())
+                try {
+                    openDirectoryPicker.launch(SafFileManager.buildOpenDirectoryIntent())
+                } catch (_: ActivityNotFoundException) {
+                    GlobalToasts.show(directoryPickerUnavailable, level = GlobalToasts.ToastLevel.ERROR)
+                }
             },
             onDismiss = { dialog = null },
         )
@@ -156,7 +162,11 @@ fun DownloadSettingsRouteScreen(
             dismissText = stringResource(R.string.cancel),
             onConfirm = {
                 dialog = null
-                openDirectoryPicker.launch(SafFileManager.buildOpenDirectoryIntent())
+                try {
+                    openDirectoryPicker.launch(SafFileManager.buildOpenDirectoryIntent())
+                } catch (_: ActivityNotFoundException) {
+                    GlobalToasts.show(directoryPickerUnavailable, level = GlobalToasts.ToastLevel.ERROR)
+                }
             },
             onDismiss = { dialog = null },
         )

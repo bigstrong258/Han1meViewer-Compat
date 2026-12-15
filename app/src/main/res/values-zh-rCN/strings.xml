@@ -825,6 +825,9 @@
     <string name="webview_upgrade_failed">WebView 更新失败</string>
     <string name="webview_upgrade_other_brand_hint">当前将继续使用系统 WebView。版本过低时验证可能失败；如有条件请通过应用商店或系统更新 WebView，无法更新也可以继续尝试使用本应用</string>
     <string name="webview_upgrade_samsung_unsupported">三星设备不启用内置 WebView，将继续使用系统 WebView；如有条件请通过应用商店或系统更新 WebView</string>
+    <string name="webview_init_failed_fallback_restart">内置 WebView 在当前系统初始化失败，已自动切换回系统 WebView。请彻底清理后台并重新打开应用后再试。</string>
+    <string name="webview_init_failed_generic">WebView 初始化失败，请检查系统 WebView 状态或使用手动录入 Cookies。</string>
+    <string name="directory_picker_unavailable">系统未安装或已禁用文件选择器，将继续使用默认下载目录</string>
     <string name="switch_site">切换站点</string>
     <string name="confirm_switch_site">确定要切换站点吗？</string>
     <string name="site_rotation_title">站点已更换域名</string>

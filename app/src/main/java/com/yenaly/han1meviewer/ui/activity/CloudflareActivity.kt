@@ -3,6 +3,7 @@ package com.yenaly.han1meviewer.ui.activity
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.util.Log
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -32,14 +33,12 @@ class CloudflareActivity : BaseActivity() {
 
     private val progressState = mutableIntStateOf(0)
     private val tipTextState = mutableStateOf("")
+    private val isPreparingWebViewState = mutableStateOf(true)
+    private val activeWebViewState = mutableStateOf<WebView?>(null)
+    private val webViewErrorState = mutableStateOf<String?>(null)
     private var webView: WebView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        runCatching {
-            WebViewUpgradeUtil().Upgrade(this)
-        }.onFailure {
-            it.printStackTrace()
-        }
         super.onCreate(savedInstanceState)
 
         val url = intent.getStringExtra(EXTRA_URL) ?: run {
@@ -50,14 +49,51 @@ class CloudflareActivity : BaseActivity() {
 
         tipTextState.value = getString(R.string.complete_cloudflare_verification_with_warning)
 
+        runCatching {
+            WebViewUpgradeUtil().prepare(this) {
+                initWebView(url)
+            }
+        }.onFailure {
+            it.printStackTrace()
+            initWebView(url)
+        }
+
         setContent {
             HanimeTheme {
                 CloudflareScreen(
                     progress = progressState.intValue,
                     tipText = tipTextState.value,
                     onClose = { finish() },
-                    webViewFactory = { createWebView(url) },
+                    isPreparingWebView = isPreparingWebViewState.value ||
+                        (activeWebViewState.value == null && webViewErrorState.value == null),
+                    webViewError = webViewErrorState.value,
+                    webViewFactory = {
+                        val wv = activeWebViewState.value!!
+                        (wv.parent as? ViewGroup)?.removeView(wv)
+                        wv
+                    },
                 )
+            }
+        }
+    }
+
+    private fun initWebView(url: String) {
+        if (isDestroyed || isFinishing) return
+        isPreparingWebViewState.value = false
+        if (webView != null) return
+        val usedBundled = WebViewUpgradeUtil.shouldUseBundledWebView(this)
+        runCatching {
+            createWebView(url)
+        }.onSuccess { wv ->
+            webView = wv
+            activeWebViewState.value = wv
+        }.onFailure { error ->
+            Log.e("CloudflareActivity", "Failed to initialize WebView", error)
+            if (usedBundled) {
+                WebViewUpgradeUtil.markBundledWebViewFailed(this, error)
+                webViewErrorState.value = getString(R.string.webview_init_failed_fallback_restart)
+            } else {
+                webViewErrorState.value = getString(R.string.webview_init_failed_generic)
             }
         }
     }
@@ -65,7 +101,6 @@ class CloudflareActivity : BaseActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(url: String): WebView {
         return WebView(this).apply {
-            webView = this
             val wv = this
             settings.apply {
                 javaScriptEnabled = true
@@ -145,7 +180,9 @@ class CloudflareActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
+        activeWebViewState.value = null
         webView?.apply {
+            (parent as? ViewGroup)?.removeView(this)
             stopLoading()
             webChromeClient = null
             webViewClient = WebViewClient()
