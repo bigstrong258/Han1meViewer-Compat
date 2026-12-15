@@ -1,9 +1,6 @@
 package com.yenaly.han1meviewer.ui.activity
 
 import android.annotation.SuppressLint
-import android.content.Context
-import android.content.res.Configuration
-import android.content.res.Resources
 import android.os.Bundle
 import android.util.Log
 import android.webkit.CookieManager
@@ -12,22 +9,21 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.platform.ComposeView
-import androidx.preference.PreferenceManager
-import com.yenaly.han1meviewer.Preferences.cloudFlareCookie
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.USER_AGENT
-import com.yenaly.han1meviewer.ui.screen.web.CloudflareScreen
+import com.yenaly.han1meviewer.constant.USER_AGENT
+import com.yenaly.han1meviewer.base.BaseActivity
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.ui.account.screen.login.CloudflareScreen
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
-import com.yenaly.han1meviewer.util.CookieString
 import com.yenaly.han1meviewer.util.WebViewUpgradeUtil
-import java.util.Locale
+import com.yenaly.han1meviewer.util.analytics.HAnalytics
+import dagger.hilt.android.AndroidEntryPoint
 
-class CloudflareActivity : AppCompatActivity() {
+@AndroidEntryPoint
+class CloudflareActivity : BaseActivity() {
 
     companion object {
         const val EXTRA_URL = "request_url"
@@ -44,20 +40,17 @@ class CloudflareActivity : AppCompatActivity() {
         }.onFailure {
             it.printStackTrace()
         }
-
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
         val url = intent.getStringExtra(EXTRA_URL) ?: run {
             finish()
             return
         }
+        HAnalytics.logScreenView("CloudflareVerification", "CloudflareActivity")
 
         tipTextState.value = getString(R.string.complete_cloudflare_verification_with_warning)
 
-        val composeView = ComposeView(this)
-        setContentView(composeView)
-        composeView.setContent {
+        setContent {
             HanimeTheme {
                 CloudflareScreen(
                     progress = progressState.intValue,
@@ -135,7 +128,7 @@ class CloudflareActivity : AppCompatActivity() {
                                 ) {
                                     val cookies = cookieMgr.getCookie(url) ?: ""
                                     if (cookies.contains("cf_clearance")) {
-                                        cloudFlareCookie = CookieString(cookies)
+                                        AppDataStore.session.set { it.copy(cloudFlareCookie = cookies) }
                                         cookieMgr.flush()
                                         onFinished?.invoke()
                                         onFinished = null
@@ -161,25 +154,5 @@ class CloudflareActivity : AppCompatActivity() {
         }
         webView = null
         super.onDestroy()
-    }
-
-    private fun applyAppLocale(context: Context): Context {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        val lang = prefs.getString("app_language", "system") ?: "system"
-        val newLocale = when (lang) {
-            "zh-rCN" -> Locale.SIMPLIFIED_CHINESE
-            "zh" -> Locale.TRADITIONAL_CHINESE
-            "en" -> Locale.ENGLISH
-            "ja" -> Locale.JAPANESE
-            else -> Resources.getSystem().configuration.locales.get(0)
-        }
-        Locale.setDefault(newLocale)
-        val config = Configuration(context.resources.configuration)
-        config.setLocale(newLocale)
-        return context.createConfigurationContext(config)
-    }
-
-    override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(applyAppLocale(newBase))
     }
 }

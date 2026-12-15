@@ -2,10 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-feature
-        android:name="android.hardware.camera"
-        android:required="false" />
-
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
@@ -26,14 +22,15 @@
     </queries>
 
     <application
-        android:name=".HanimeApplication"
+        android:name=".app.HanimeApplication"
         android:allowBackup="true"
         android:hasFragileUserData="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="${appIcon}"
-        android:label="@string/hanime_app_name"
+        android:label="@string/app_launcher_name"
+        android:networkSecurityConfig="@xml/http_network_config"
         android:roundIcon="@mipmap/ic_launcher_new_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Hanime"
@@ -41,7 +38,7 @@
         <activity
             android:name=".ui.activity.ManualInputCookiesActivity"
             android:exported="false"
-            android:label="@string/title_activity_qrcode_scanner"
+            android:label="@string/title_activity_manual_cookies"
             android:theme="@style/Theme.Hanime" />
 
         <activity
@@ -62,8 +59,13 @@
             android:initOrder="114514"
             tools:node="merge">
             <meta-data
-                android:name="com.yenaly.han1meviewer.HInitializer"
+                android:name="com.yenaly.han1meviewer.app.HInitializer"
                 android:value="androidx.startup" />
+            <!-- WorkManager 按需初始化：HanimeApplication 提供 Hilt 的 WorkerFactory，用于创建 @HiltWorker -->
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
         </provider>
 
         <provider
@@ -82,7 +84,7 @@
         <activity
             android:name=".ui.activity.MainActivity"
             android:supportsPictureInPicture="true"
-            android:configChanges="orientation|smallestScreenSize|screenLayout|screenSize|keyboardHidden"
+            android:configChanges="orientation|smallestScreenSize|screenLayout|screenSize|keyboardHidden|uiMode|fontScale|density|locale|layoutDirection"
             android:exported="true"
             android:launchMode="singleTask"
             android:theme="@style/Theme.Hanime">
@@ -113,7 +115,7 @@
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_new"
-            android:label="@string/hanime_app_name"
+            android:label="@string/app_launcher_name"
             android:targetActivity=".ui.activity.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

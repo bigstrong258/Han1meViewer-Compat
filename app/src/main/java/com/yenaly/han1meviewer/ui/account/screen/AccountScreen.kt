@@ -1,0 +1,503 @@
+package com.yenaly.han1meviewer.ui.account.screen
+
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.yenaly.han1meviewer.R
+import com.yenaly.han1meviewer.constant.HANIME_BASE_URL
+import com.yenaly.han1meviewer.logic.model.UserAccount
+import com.yenaly.han1meviewer.logic.model.UserAccountSubmittingState
+import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
+import com.yenaly.han1meviewer.ui.component.list.PageContent
+import com.yenaly.han1meviewer.ui.component.appbar.HanimeScaffold
+import com.yenaly.han1meviewer.ui.component.content.ErrorContent
+import com.yenaly.han1meviewer.ui.component.content.rememberRandomLoadingHint
+import com.yenaly.han1meviewer.ui.component.preview.ComponentPreview
+import com.yenaly.han1meviewer.ui.account.viewmodel.ProfileChanged
+import com.yenaly.han1meviewer.ui.account.viewmodel.UserAccountViewModel
+import com.yenaly.han1meviewer.util.ext.browse
+import com.yenaly.han1meviewer.util.net.pickVisualMedia
+import kotlinx.coroutines.launch
+import java.io.File
+
+@Composable
+fun AccountScreen(
+    viewModel: UserAccountViewModel,
+    onBack: () -> Unit,
+    onOpenAvatarCrop: (String) -> Unit,
+    pendingAvatarCropResult: String?,
+    onAvatarCropResultConsumed: () -> Unit,
+    onRefreshHome: () -> Unit,
+    onLogout: () -> Unit,
+) {
+    val context = LocalContext.current
+    val state by viewModel.accountState.collectAsStateWithLifecycle()
+    val submittingState by viewModel.submittingState.collectAsStateWithLifecycle()
+    // 提示由宿主直接展示；资料变更后由页面触发首页刷新
+    UiEffectHost(effects = viewModel.effects) { effect ->
+        if (effect is ProfileChanged) onRefreshHome()
+    }
+    LaunchedEffect(Unit) {
+        viewModel.loadAccount()
+    }
+
+    LaunchedEffect(pendingAvatarCropResult) {
+        val filePath = pendingAvatarCropResult ?: return@LaunchedEffect
+        viewModel.updateAvatar(File(filePath))
+        onAvatarCropResultConsumed()
+    }
+
+    HanimeScaffold(
+        title = stringResource(R.string.my_account),
+        onBack = onBack,
+    ) { paddingValues ->
+        val loadingHint = rememberRandomLoadingHint()
+        PageContent(
+            isLoading = state is PageState.Loading,
+            isError = state is PageState.Error,
+            isEmpty = state !is PageState.Success,
+            onRetry = { viewModel.loadAccount(forceReload = true) },
+            loadingMessage = loadingHint,
+            error = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ErrorContent(
+                        title = stringResource(R.string.load_failed_retry),
+                        onRetry = { viewModel.loadAccount(forceReload = true) },
+                    )
+                }
+            },
+        ) {
+            val account = (state as? PageState.Success)?.info ?: return@PageContent
+            AccountContent(
+                account = account,
+                submittingState = submittingState,
+                contentPadding = paddingValues,
+                onUpdateProfile = viewModel::updateProfile,
+                onUpdatePassword = viewModel::updatePassword,
+                onPickAvatar = {
+                    val pickedUri = context.pickVisualMedia(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    if (pickedUri != null) {
+                        onOpenAvatarCrop(pickedUri.toString())
+                    }
+                },
+                onLogout = onLogout,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AccountContent(
+    account: UserAccount,
+    submittingState: UserAccountSubmittingState,
+    contentPadding: PaddingValues,
+    onUpdateProfile: (String) -> Unit,
+    onUpdatePassword: (String, String, String) -> Unit,
+    onPickAvatar: suspend () -> Unit,
+    onLogout: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+
+    var name by rememberSaveable(account.username) { mutableStateOf(account.username) }
+    var email by rememberSaveable(account.email) { mutableStateOf(account.email) }
+
+    val oldPassword = rememberTextFieldState()
+    val newPassword = rememberTextFieldState()
+    val newPasswordConfirm = rememberTextFieldState()
+
+    var oldPasswordVisible by rememberSaveable { mutableStateOf(false) }
+    var newPasswordVisible by rememberSaveable { mutableStateOf(false) }
+    var confirmPasswordVisible by rememberSaveable { mutableStateOf(false) }
+
+    val isUpdatingProfile = submittingState == UserAccountSubmittingState.UpdatingProfile
+    val isUpdatingPassword = submittingState == UserAccountSubmittingState.UpdatingPassword
+    val isUpdatingAvatar = submittingState == UserAccountSubmittingState.UpdatingAvatar
+    val isSubmitting = submittingState != UserAccountSubmittingState.Idle
+    val passwordNotMatch = stringResource(R.string.password_not_match)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(contentPadding)
+            .padding(horizontal = 16.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            shape = MaterialTheme.shapes.extraLarge,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 24.dp, horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    val defaultPlaceholder = painterResource(R.drawable.bg_default_header)
+                    AsyncImage(
+                        model = account.avatarUrl,
+                        contentDescription = account.username,
+                        modifier = Modifier
+                            .size(108.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .border(2.dp, MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                        contentScale = ContentScale.Crop,
+                        placeholder = defaultPlaceholder,
+                        error = defaultPlaceholder,
+                        fallback = defaultPlaceholder,
+                    )
+
+                    SmallFloatingActionButton(
+                        onClick = { scope.launch { onPickAvatar() } },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 4.dp, y = 4.dp),
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        shape = CircleShape,
+                    ) {
+                        if (isUpdatingAvatar) {
+                            LoadingIndicator(modifier = Modifier.size(16.dp))
+                        } else {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_baseline_edit_24),
+                                contentDescription = stringResource(R.string.change_avatar),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = account.username,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Text(
+                        text = "@${account.userId}",
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = stringResource(R.string.account_stats_summary, account.subscriberCount, account.videoCount),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                if (!account.joinedLabel.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = account.joinedLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            shape = MaterialTheme.shapes.large,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.edit_profile),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.username)) },
+                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium
+                )
+
+                // 2026-11 網站改版後 email 為唯讀欄位，編輯狀態與網站同步
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text(stringResource(R.string.email)) },
+                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    enabled = account.emailEditable,
+                )
+
+                Button(
+                    onClick = { onUpdateProfile(name.trim()) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isSubmitting && name.isNotBlank() && email.isNotBlank(),
+                ) {
+                    if (isUpdatingProfile) {
+                        LoadingIndicator(
+                            modifier = Modifier.size(18.dp).padding(end = 8.dp)
+                        )
+                        Text(stringResource(R.string.updating))
+                    } else {
+                        Text(stringResource(R.string.update_profile))
+                    }
+                }
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            shape = MaterialTheme.shapes.large,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.change_password),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                PasswordOutlineTextField(
+                    state = oldPassword,
+                    visible = oldPasswordVisible,
+                    onToggleVisible = { oldPasswordVisible = !oldPasswordVisible },
+                    label = { Text(stringResource(R.string.old_password)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                PasswordOutlineTextField(
+                    state = newPassword,
+                    visible = newPasswordVisible,
+                    onToggleVisible = { newPasswordVisible = !newPasswordVisible },
+                    label = { Text(stringResource(R.string.new_password)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                PasswordOutlineTextField(
+                    state = newPasswordConfirm,
+                    visible = confirmPasswordVisible,
+                    onToggleVisible = { confirmPasswordVisible = !confirmPasswordVisible },
+                    label = { Text(stringResource(R.string.confirm_new_password)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                TextButton(
+                    onClick = { context.browse("${HANIME_BASE_URL}password/reset") },
+                    modifier = Modifier.align(Alignment.Start),
+                    contentPadding = PaddingValues(horizontal = 0.dp)
+                ) {
+                    Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.forgot_password),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        if (newPassword.text.toString() != newPasswordConfirm.text.toString()) {
+                            GlobalToasts.show(passwordNotMatch, level = GlobalToasts.ToastLevel.WARNING)
+                        } else {
+                            onUpdatePassword(
+                                oldPassword.text.toString(),
+                                newPassword.text.toString(),
+                                newPasswordConfirm.text.toString()
+                            )
+                            oldPassword.clearText()
+                            newPassword.clearText()
+                            newPasswordConfirm.clearText()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isSubmitting && oldPassword.text.isNotBlank() &&
+                        newPassword.text.isNotBlank() && newPasswordConfirm.text.isNotBlank(),
+                ) {
+                    if (isUpdatingPassword) {
+                        LoadingIndicator(
+                            modifier = Modifier.size(18.dp).padding(end = 8.dp)
+                        )
+                        Text(stringResource(R.string.changing))
+                    } else {
+                        Text(stringResource(R.string.change_password))
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = onLogout,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.error
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.errorContainer),
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(stringResource(R.string.logout), fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+/**
+ * 带显示/隐藏切换的密码输入框。隐藏态全遮罩（不受系统"显示密码"设置影响，与旧行为一致），
+ * 显示态明文并切换到可见密码键盘，避免 IME 仍按密码处理。
+ */
+@Composable
+private fun PasswordOutlineTextField(
+    state: TextFieldState,
+    visible: Boolean,
+    onToggleVisible: () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedSecureTextField(
+        state = state,
+        modifier = modifier,
+        label = { label() },
+        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+        trailingIcon = {
+            IconButton(onClick = onToggleVisible) {
+                Icon(
+                    imageVector = if (visible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                    contentDescription = null
+                )
+            }
+        },
+        textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
+        keyboardOptions = KeyboardOptions(
+            autoCorrectEnabled = false,
+            keyboardType = if (visible) KeyboardType.PasswordVisible else KeyboardType.Password,
+        ),
+        shape = MaterialTheme.shapes.medium,
+    )
+}
+
+@Preview(showBackground = true, widthDp = 420, heightDp = 900)
+@Composable
+private fun AccountScreenPreview() {
+    ComponentPreview {
+        AccountContent(
+            account = UserAccount(
+                csrfToken = "token",
+                avatarUrl = "https://picsum.photos/200",
+                username = "你的名字",
+                email = "username@gmail.com",
+                userId = "987654",
+                joinedLabel = "加入於 1年前",
+                subscriberCount = 0,
+                videoCount = 9,
+                emailEditable = false,
+            ),
+            contentPadding = PaddingValues(),
+            onUpdateProfile = { },
+            onUpdatePassword = { _, _, _ -> },
+            onPickAvatar = {},
+            onLogout = {},
+            submittingState = UserAccountSubmittingState.Idle,
+        )
+    }
+}

@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import androidx.core.net.toFile
 import androidx.core.net.toUri
+import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -22,17 +23,21 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import com.yenaly.han1meviewer.EMPTY_STRING
-import com.yenaly.han1meviewer.FILE_PROVIDER_AUTHORITY
-import com.yenaly.han1meviewer.Preferences
+import com.google.firebase.Firebase
+import com.google.firebase.crashlytics.crashlytics
+import com.yenaly.han1meviewer.constant.EMPTY_STRING
+import com.yenaly.han1meviewer.constant.FILE_PROVIDER_AUTHORITY
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.UPDATE_NOTIFICATION_CHANNEL
+import com.yenaly.han1meviewer.constant.UPDATE_NOTIFICATION_CHANNEL
 import com.yenaly.han1meviewer.logic.model.github.Latest
 import com.yenaly.han1meviewer.logic.network.HUpdater
-import com.yenaly.han1meviewer.util.installApkPackage
-import com.yenaly.han1meviewer.util.runSuspendCatching
-import com.yenaly.han1meviewer.util.updateFile
-import com.yenaly.yenaly_libs.utils.showShortToast
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.logic.network.installApkPackage
+import com.yenaly.han1meviewer.util.net.runSuspendCatching
+import com.yenaly.han1meviewer.logic.network.updateFile
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
 import java.io.File
 import java.util.Locale
 import kotlin.random.Random
@@ -42,9 +47,10 @@ import kotlin.random.Random
  * @author Yenaly Liew
  * @time 2024/03/22 022 21:27
  */
-class HUpdateWorker(
-    private val context: Context,
-    workerParams: WorkerParameters,
+@HiltWorker
+class HUpdateWorker @AssistedInject constructor(
+    @Assisted private val context: Context,
+    @Assisted workerParams: WorkerParameters,
 ) : CoroutineWorker(context, workerParams), WorkerMixin {
     companion object {
         const val TAG = "HUpdateWorker"
@@ -91,7 +97,7 @@ class HUpdateWorker(
                         }
 
                         WorkInfo.State.FAILED -> {
-                            showShortToast(R.string.update_failed)
+                            GlobalToasts.show(context.getString(R.string.update_failed), level = GlobalToasts.ToastLevel.ERROR)
                         }
 
                         else -> Unit
@@ -117,20 +123,27 @@ class HUpdateWorker(
                     updateNotification(progress, fileSize, downloadedSize)
                 }
             }
-            if (inject.isSuccess) {
+            val error = inject.exceptionOrNull()
+            if (error == null) {
                 val outputData = workDataOf(UPDATE_APK to file.toUri().toString())
-                Preferences.updateNodeId = nodeId
+                AppDataStore.settings.update { it.copy(update = it.update.copy(nodeId = nodeId)) }
                 cancelDownloadNotification()
                 showInstallNotification(file)
                 return Result.success(outputData)
-            } else {
-                val error = inject.exceptionOrNull()
-                error?.printStackTrace()
-                file.delete()
-                cancelDownloadNotification()
-                showFailureNotification(error?.localizedMessage)
-                return Result.failure()
             }
+
+            // 具体原因（限额耗尽/密钥失效/Artifact 过期/网络异常）已经有明确分类：
+            // 日志与 Crashlytics 里保留完整诊断（状态码 + 响应体片段），
+            // 通告栏里只放翻译好的具体原因
+            error.printStackTrace()
+            val diagnostic = HUpdater.errorDetail(error)
+            Firebase.crashlytics.recordException(
+                if (diagnostic != null) IllegalStateException(diagnostic, error) else error
+            )
+            file.delete()
+            cancelDownloadNotification()
+            showFailureNotification(error)
+            return Result.failure()
         }
     }
 
@@ -225,12 +238,15 @@ class HUpdateWorker(
     }
 
     @SuppressLint("MissingPermission")
-    private fun showFailureNotification(errMsg: String? = null) {
+    private fun showFailureNotification(error: Throwable? = null) {
+        // 优先展示分类后的具体原因（限额耗尽 / 密钥失效 / 网络异常…），
+        // 没有分类信息时才退回通用文案
+        val reason = HUpdater.errorMessage(error)?.takeIf { it.isNotBlank() }
         val notification = NotificationCompat.Builder(context, UPDATE_NOTIFICATION_CHANNEL)
             .setContentTitle(context.getString(R.string.update_download_failed))
             .setContentText(
-                errMsg?.takeIf { it.isNotBlank() }
-                    ?: context.getString(R.string.update_download_failed_unknown)
+                reason ?: error?.localizedMessage?.takeIf { it.isNotBlank() }
+                ?: context.getString(R.string.update_download_failed_unknown)
             )
             .setSmallIcon(R.mipmap.ic_launcher_new)
             .setAutoCancel(true)

@@ -2,7 +2,13 @@ package com.yenaly.han1meviewer.logic.network.service
 
 import okhttp3.ResponseBody
 import retrofit2.Response
-import retrofit2.http.*
+import retrofit2.http.Field
+import retrofit2.http.FormUrlEncoded
+import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Query
 
 /**
  * @project Han1meViewer
@@ -14,6 +20,8 @@ interface HanimeCommentService {
     suspend fun getComments(
         @Query("type") type: String, // 類似 "video", "preview"
         @Query("id") code: String,
+        // 2025-11 改版：评论分批加载（每批 100 条），首屏之後帶 offset 翻頁
+        @Query("offset") offset: Int? = null,
     ): Response<ResponseBody>
 
     @GET("loadReplies")
@@ -30,7 +38,7 @@ interface HanimeCommentService {
         @Field("comment-foreign-id") targetUserId: String,
         @Field("comment-text") text: String,
         @Field("comment-count") count: Int = 1, // 感觉没什么用，仅前端用
-        @Field("comment-is-political") isPolitical: Int = 0, // 感觉没什么用，仅前端用
+        // 2025-11 改版後網站已移除 comment-is-political 欄位
         @Header("X-CSRF-TOKEN") csrfToken_1: String? = csrfToken,
     ): Response<ResponseBody>
 
@@ -50,11 +58,11 @@ interface HanimeCommentService {
         @Field("foreign_type") foreignType: String,
         @Field("foreign_id") foreignId: String?,
         @Field("is_positive") isPositive: Int, // 你選擇的是讚還是踩，1是讚，0是踩
-        @Field("comment-like-user-id") likeUserId: String?,
         @Field("comment-likes-count") commentLikesCount: Int,
         @Field("comment-likes-sum") commentLikesSum: Int,
         @Field("like-comment-status") likeCommentStatus: Int, // 你之前有沒有點過讚，1是0否
         @Field("unlike-comment-status") unlikeCommentStatus: Int, // 你之前有沒有點過踩，1是0否
+        // 2025-11 改版後網站已移除 comment-like-user-id 欄位
         @Header("X-CSRF-TOKEN") csrfToken_1: String? = csrfToken,
     ): Response<ResponseBody>
 

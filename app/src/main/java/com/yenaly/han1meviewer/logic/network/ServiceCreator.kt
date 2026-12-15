@@ -1,17 +1,19 @@
 package com.yenaly.han1meviewer.logic.network
 
+import android.util.Log
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.yenaly.han1meviewer.BuildConfig
-import com.yenaly.han1meviewer.HA1_GITHUB_API_URL
-import com.yenaly.han1meviewer.HJson
-import com.yenaly.han1meviewer.Preferences
+import com.yenaly.han1meviewer.constant.HA1_GITHUB_API_URL
+import com.yenaly.han1meviewer.util.HJson
+import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.logic.network.interceptor.CloudflareInterceptor
 import com.yenaly.han1meviewer.logic.network.interceptor.GetchuInterceptor
+import com.yenaly.han1meviewer.logic.network.interceptor.MediaRefererInterceptor
 import com.yenaly.han1meviewer.logic.network.interceptor.SpeedLimitInterceptor
 import com.yenaly.han1meviewer.logic.network.interceptor.UrlLoggingInterceptor
 import com.yenaly.han1meviewer.logic.network.interceptor.UserAgentInterceptor
-import com.yenaly.yenaly_libs.utils.applicationContext
-import com.yenaly.yenaly_libs.utils.unsafeLazy
+import com.yenaly.han1meviewer.util.ext.applicationContext
+import com.yenaly.han1meviewer.util.ext.unsafeLazy
 import okhttp3.Cache
 import okhttp3.CookieJar
 import okhttp3.MediaType.Companion.toMediaType
@@ -34,25 +36,25 @@ object ServiceCreator {
     )
 
     private val downloadSpeedLimitInterceptor by unsafeLazy {
-        SpeedLimitInterceptor(maxSpeed = Preferences.downloadSpeedLimit)
+        SpeedLimitInterceptor { Preferences.downloadSpeedLimit }
     }
 
     private val dns = HDns()
 
-    inline fun <reified T> create(baseUrl: String): T = Retrofit.Builder()
+    inline fun <reified T: Any> create(baseUrl: String): T = Retrofit.Builder()
         .baseUrl(baseUrl)
         .client(hClient)
         .build()
         .create(T::class.java)
 
-    inline fun <reified T> createGitHubApi(): T = Retrofit.Builder()
+    inline fun <reified T: Any> createGitHubApi(): T = Retrofit.Builder()
         .baseUrl(HA1_GITHUB_API_URL)
         .client(githubClient)
         .addConverterFactory(HJson.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(T::class.java)
 
-    inline fun <reified T> createGetchu(baseUrl: String): T = Retrofit.Builder()
+    inline fun <reified T: Any> createGetchu(baseUrl: String): T = Retrofit.Builder()
         .baseUrl(baseUrl)
         .client(getchuClient)
         .build()
@@ -97,6 +99,8 @@ object ServiceCreator {
             .connectTimeout(5, TimeUnit.SECONDS)
             .protocols(listOf(Protocol.HTTP_1_1))
             .addInterceptor(UserAgentInterceptor)
+            // 影片 CDN 防盗链校验 Referer
+            .addInterceptor(MediaRefererInterceptor)
             .addInterceptor(downloadSpeedLimitInterceptor)
             .dns(dns)
             .build()
@@ -111,6 +115,7 @@ object ServiceCreator {
             .addInterceptor(UserAgentInterceptor)
             .addInterceptor(UrlLoggingInterceptor())
             .addInterceptor(CloudflareInterceptor(applicationContext))
+            .addInterceptor(SiteRotationMonitor)
             .cache(cache)
             .cookieJar(HCookieJar())
             .proxySelector(HProxySelector())
@@ -119,16 +124,24 @@ object ServiceCreator {
     }
 
     private fun buildGithubClient(): OkHttpClient {
+        // 令牌可能为空（CI/本地构建时没有配置 HA_GITHUB_TOKEN）。以前这里无条件带上
+        // "Bearer "，会得到一个必然 401 的非法凭证，反而掩盖了真正的原因；
+        // 空令牌时干脆走匿名请求（限额更低，但至少不会自己把自己弄挂）。
+        val token = BuildConfig.HA_GITHUB_TOKEN.trim()
+        if (token.isEmpty()) {
+            Log.w("ServiceCreator", "HA_GITHUB_TOKEN 为空，GitHub 请求将以匿名方式进行（限额更低）")
+        }
         return OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .dns(GitHubDns)
             .addInterceptor(UserAgentInterceptor)
             .addInterceptor(UrlLoggingInterceptor())
             .addInterceptor { chain ->
-                val request = chain.request().newBuilder().addHeader(
-                    "Authorization", "Bearer ${BuildConfig.HA_GITHUB_TOKEN}"
-                ).build()
-                return@addInterceptor chain.proceed(request)
+                val builder = chain.request().newBuilder()
+                if (token.isNotEmpty()) {
+                    builder.addHeader("Authorization", "Bearer $token")
+                }
+                return@addInterceptor chain.proceed(builder.build())
             }
             .build()
     }

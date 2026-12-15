@@ -1,10 +1,7 @@
 package com.yenaly.han1meviewer.ui.activity
 
 import android.annotation.SuppressLint
-import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
-import android.content.res.Resources
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
@@ -13,41 +10,42 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
-import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceManager
-import com.yenaly.han1meviewer.HANIME_LOGIN_URL
-import com.yenaly.han1meviewer.HanimeConstants.HANIME_URL
+import com.google.firebase.analytics.FirebaseAnalytics
+import com.yenaly.han1meviewer.constant.FirebaseConstants
+import com.yenaly.han1meviewer.constant.HANIME_LOGIN_URL
+import com.yenaly.han1meviewer.constant.HanimeConstants.HANIME_URL
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.USER_AGENT
+import com.yenaly.han1meviewer.constant.USER_AGENT
+import com.yenaly.han1meviewer.base.BaseActivity
 import com.yenaly.han1meviewer.logic.NetworkRepo
-import com.yenaly.han1meviewer.logic.state.WebsiteState
-import com.yenaly.han1meviewer.login
-import com.yenaly.han1meviewer.ui.screen.login.LoginDialog
-import com.yenaly.han1meviewer.ui.screen.login.LoginScreen
+import com.yenaly.han1meviewer.logic.state.PageState
+import com.yenaly.han1meviewer.logic.session.login
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.ui.account.screen.login.LoginDialog
+import com.yenaly.han1meviewer.ui.account.screen.login.LoginScreen
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
 import com.yenaly.han1meviewer.util.WebViewUpgradeUtil
-import com.yenaly.yenaly_libs.base.frame.FrameActivity
-import com.yenaly.yenaly_libs.utils.showShortToast
+import com.yenaly.han1meviewer.util.analytics.HAnalytics
+import com.yenaly.han1meviewer.util.net.CookieString
+import com.yenaly.han1meviewer.util.net.toLogString
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
-import java.util.Locale
 
-class LoginActivity : FrameActivity() {
-    private lateinit var scannerLauncher: ActivityResultLauncher<Intent>
+private const val TAG = "LoginActivity"
+
+@AndroidEntryPoint
+class LoginActivity : BaseActivity() {
+    private lateinit var manualCookieLauncher: ActivityResultLauncher<Intent>
     private var isRefreshing by mutableStateOf(true)
     private var showLoginDialog by mutableStateOf(false)
     private var isLoggingIn by mutableStateOf(false)
-
-    override fun setUiStyle() {
-        enableEdgeToEdge()
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         runCatching {
@@ -57,31 +55,26 @@ class LoginActivity : FrameActivity() {
         }
 
         super.onCreate(savedInstanceState)
-        registerForActivityResult(
-            ActivityResultContracts.RequestPermission()
-        ) { isGranted ->
-            if (isGranted) {
-                scannerLauncher.launch(Intent(this, ManualInputCookiesActivity::class.java))
-            } else {
-                Toast.makeText(this, getString(R.string.request_camera), Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        scannerLauncher = registerForActivityResult(
+        HAnalytics.logScreenView("Login", "LoginActivity")
+        manualCookieLauncher = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { result ->
             if (result.resultCode == RESULT_OK) {
-                val cookie = result.data?.getStringExtra("cookie")
-                Log.i("LoginActivity", "扫描结果: $cookie")
+                val cookie = result.data?.getStringExtra(ManualInputCookiesActivity.EXTRA_COOKIE)
+                Log.i(TAG, "手动录入结果: ${CookieString(cookie.orEmpty()).toLogString()}")
+                // 手动录入 Cookie 登录埋点（GA4 标准 login 事件）
+                HAnalytics.logEvent(
+                    FirebaseAnalytics.Event.LOGIN,
+                    FirebaseConstants.PARAM_METHOD to "manual_cookie",
+                    FirebaseConstants.PARAM_RESULT to "success",
+                )
                 login(cookie.toString())
                 setResult(RESULT_OK)
                 finish()
             }
         }
 
-        val composeView = ComposeView(this)
-        setContentView(composeView)
-        composeView.setContent {
+        setContent {
             HanimeTheme {
                 if (showLoginDialog) {
                     LoginDialog(
@@ -95,7 +88,7 @@ class LoginActivity : FrameActivity() {
                     onBack = { onBackPressedDispatcher.onBackPressed() },
                     onRefresh = { webView?.loadUrl(HANIME_LOGIN_URL) },
                     onShowLoginDialog = { showLoginDialog = true },
-                    onOpenQrScanner = { openQrScanner() },
+                    onOpenManualCookieInput = { openManualCookieInput() },
                     webViewFactory = { createWebView() },
                 )
             }
@@ -127,7 +120,13 @@ class LoginActivity : FrameActivity() {
                     if (request.isRedirect && isSameUrl) {
                         val url = request.url
                         val cookieManager = CookieManager.getInstance().getCookie(url.host)
-                        Log.d("login_cookie", cookieManager.toString())
+                        Log.d(TAG, "登录 cookie: ${CookieString(cookieManager.orEmpty()).toLogString()}")
+                        // WebView Cookie 登录埋点（GA4 标准 login 事件）
+                        HAnalytics.logEvent(
+                            FirebaseAnalytics.Event.LOGIN,
+                            FirebaseConstants.PARAM_METHOD to "webview_cookie",
+                            FirebaseConstants.PARAM_RESULT to "success",
+                        )
                         login(cookieManager)
                         setResult(RESULT_OK)
                         finish()
@@ -142,6 +141,13 @@ class LoginActivity : FrameActivity() {
                     error: WebResourceError?,
                 ) {
                     if (request?.isForMainFrame == true && !isDestroyed && !isFinishing) {
+                        // 登录页加载失败，回退到密码登录弹窗
+                        HAnalytics.logEvent(
+                            FirebaseAnalytics.Event.LOGIN,
+                            FirebaseConstants.PARAM_METHOD to "webview_cookie",
+                            FirebaseConstants.PARAM_RESULT to "failure",
+                            FirebaseConstants.PARAM_REASON to "webview_load_error",
+                        )
                         isRefreshing = false
                         showLoginDialog = true
                     }
@@ -151,8 +157,8 @@ class LoginActivity : FrameActivity() {
         }
     }
 
-    private fun openQrScanner() {
-        scannerLauncher.launch(Intent(this, ManualInputCookiesActivity::class.java))
+    private fun openManualCookieInput() {
+        manualCookieLauncher.launch(Intent(this, ManualInputCookiesActivity::class.java))
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
@@ -179,50 +185,41 @@ class LoginActivity : FrameActivity() {
         lifecycleScope.launch {
             NetworkRepo.login(username, password).collect { state ->
                 when (state) {
-                    WebsiteState.Loading -> Unit
+                    PageState.NoMoreData, PageState.Empty -> Unit
+                    PageState.Loading -> Unit
 
-                    is WebsiteState.Error -> {
+                    is PageState.Error -> {
                         isLoggingIn = false
                         state.throwable.printStackTrace()
+                        // 密码登录失败埋点
+                        HAnalytics.logEvent(
+                            FirebaseAnalytics.Event.LOGIN,
+                            FirebaseConstants.PARAM_METHOD to "password",
+                            FirebaseConstants.PARAM_RESULT to "failure",
+                            FirebaseConstants.PARAM_REASON to state.throwable.javaClass.simpleName,
+                        )
                         if (state.throwable is IllegalStateException) {
-                            showShortToast(R.string.account_or_password_wrong)
+                            GlobalToasts.show(getString(R.string.account_or_password_wrong), level = GlobalToasts.ToastLevel.ERROR)
                         } else {
-                            showShortToast(R.string.login_failed)
+                            GlobalToasts.show(getString(R.string.login_failed), level = GlobalToasts.ToastLevel.ERROR)
                         }
                     }
 
-                    is WebsiteState.Success -> {
+                    is PageState.Success -> {
+                        // 密码登录成功埋点
+                        HAnalytics.logEvent(
+                            FirebaseAnalytics.Event.LOGIN,
+                            FirebaseConstants.PARAM_METHOD to "password",
+                            FirebaseConstants.PARAM_RESULT to "success",
+                        )
                         login(state.info)
                         setResult(RESULT_OK)
                         showLoginDialog = false
-                        showShortToast(R.string.login_success)
+                        GlobalToasts.show(getString(R.string.login_success), level = GlobalToasts.ToastLevel.SUCCESS)
                         finish()
                     }
                 }
             }
         }
-    }
-
-    private fun applyAppLocale(context: Context): Context {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        val lang = prefs.getString("app_language", "system") ?: "system"
-
-        val newLocale = when (lang) {
-            "zh-rCN" -> Locale.SIMPLIFIED_CHINESE
-            "zh" -> Locale.TRADITIONAL_CHINESE
-            "en" -> Locale.ENGLISH
-            "ja" -> Locale.JAPANESE
-            else -> Resources.getSystem().configuration.locales.get(0)
-        }
-
-        Locale.setDefault(newLocale)
-
-        val config = Configuration(context.resources.configuration)
-        config.setLocale(newLocale)
-        return context.createConfigurationContext(config)
-    }
-
-    override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(applyAppLocale(newBase))
     }
 }

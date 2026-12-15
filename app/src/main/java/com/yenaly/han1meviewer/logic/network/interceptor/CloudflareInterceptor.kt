@@ -4,8 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
-import android.widget.Toast
+import com.yenaly.han1meviewer.constant.FirebaseConstants
 import com.yenaly.han1meviewer.ui.activity.CloudflareActivity
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.util.analytics.HAnalytics
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.util.concurrent.CountDownLatch
@@ -22,6 +24,12 @@ class CloudflareInterceptor(
             response.close()
             val url = request.url.toString()
 
+            // Cloudflare 质询埋点：记录被质询的域名，用于评估 CDN 拦截规模
+            HAnalytics.logEvent(
+                FirebaseConstants.EVENT_CLOUDFLARE_CHALLENGE,
+                FirebaseConstants.PARAM_SOURCE to request.url.host,
+            )
+
             // 用 CountDownLatch 代替同步锁
             val latch = CountDownLatch(1)
 
@@ -37,11 +45,7 @@ class CloudflareInterceptor(
                 context.startActivity(intent)
             } catch (e: Exception){
                 Handler(Looper.getMainLooper()).post {
-                    Toast.makeText(
-                        context.applicationContext,
-                        "cf启动失败错误: ${e.javaClass.simpleName}",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    GlobalToasts.show("cf启动失败错误: ${e.javaClass.simpleName}", level = GlobalToasts.ToastLevel.ERROR)
                 }
                 CloudflareActivity.onFinished?.invoke()
             }

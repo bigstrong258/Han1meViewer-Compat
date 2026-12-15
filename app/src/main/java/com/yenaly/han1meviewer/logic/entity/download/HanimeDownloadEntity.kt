@@ -7,7 +7,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
-import com.yenaly.han1meviewer.HFileManager
+import com.yenaly.han1meviewer.util.file.HFileManager
 import com.yenaly.han1meviewer.logic.state.DownloadState
 import kotlinx.serialization.Serializable
 
@@ -93,7 +93,7 @@ data class HanimeDownloadEntity(
      * 下载进度
      */
     @get:IntRange(from = 0, to = 100)
-    val progress get() = (downloadedLength * 100 / length).toInt()
+    val progress get() = if (length <= 0) 0 else (downloadedLength * 100 / length).toInt()
 
     /**
      * 是否已下载完成
