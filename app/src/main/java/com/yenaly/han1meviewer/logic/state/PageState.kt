@@ -1,5 +1,16 @@
 package com.yenaly.han1meviewer.logic.state
 
+/**
+ * 页面加载状态的唯一类型（原先的 WebsiteState / PageLoadingState / VideoLoadingState 已合并到此）。
+ *
+ * - [Loading]：首次加载中，手里没有数据
+ * - [Success]：有数据；分页场景下 [Success.isNextPageLoading] / [Success.isRefreshing] 描述后续动作
+ * - [NoMoreData]：分页已到底，数据在页面/ViewModel 自己累积的列表里
+ * - [Empty]：加载成功但没有内容
+ * - [Error]：加载失败；[Error.cachedInfo] 非空表示仍可展示旧数据
+ *
+ * UI 统一经 [com.yenaly.han1meviewer.ui.component.list.PageContent] 消费。
+ */
 sealed class PageState<out T> {
     data class Success<out T>(
         val info: T,
@@ -9,7 +20,7 @@ sealed class PageState<out T> {
 
     data object Loading : PageState<Nothing>()
 
-    data class NoMoreData<out T>(val info: T) : PageState<T>()
+    data object NoMoreData : PageState<Nothing>()
 
     data object Empty : PageState<Nothing>()
 
@@ -18,18 +29,11 @@ sealed class PageState<out T> {
         val cachedInfo: T? = null
     ) : PageState<T>()
 }
-val <T> PageState<T>.hasData: Boolean
-    get() = when (this) {
-        is PageState.Success -> true
-        is PageState.NoMoreData -> true
-        is PageState.Error -> cachedInfo != null
-        else -> false
-    }
 
+/** 手里有可展示的数据时非空：[Success] 的 info，或 [Error] 保留的缓存。 */
 val <T> PageState<T>.dataOrNull: T?
     get() = when (this) {
         is PageState.Success -> info
-        is PageState.NoMoreData -> info
         is PageState.Error -> cachedInfo
         else -> null
     }

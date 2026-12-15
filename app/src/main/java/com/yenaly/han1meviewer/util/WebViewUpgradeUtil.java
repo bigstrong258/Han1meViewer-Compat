@@ -1,6 +1,6 @@
 package com.yenaly.han1meviewer.util;
 
-import static com.yenaly.yenaly_libs.utils.ContextUtil.getApplicationContext;
+
 
 import android.content.Context;
 import android.os.Build;
@@ -38,7 +38,7 @@ public class WebViewUpgradeUtil {
 
 
     public void Upgrade(Context context) {
-        Context appContext = getApplicationContext();
+        Context appContext = context.getApplicationContext();
         if (isSamsungDevice()) {
             Toast.makeText(appContext, R.string.webview_upgrade_samsung_unsupported, Toast.LENGTH_LONG).show();
             return;

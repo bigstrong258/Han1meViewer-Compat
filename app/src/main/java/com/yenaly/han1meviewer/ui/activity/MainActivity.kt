@@ -9,15 +9,12 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.content.res.Resources
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
@@ -27,47 +24,62 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.core.content.edit
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
-import androidx.navigation.NavHostController
-import androidx.preference.PreferenceManager
-import com.google.android.material.snackbar.Snackbar
-import com.yenaly.han1meviewer.HanimeConstants.ANIME_URL
-import com.yenaly.han1meviewer.HanimeConstants.HANIME_URL
-import com.yenaly.han1meviewer.PermissionRequester
-import com.yenaly.han1meviewer.Preferences
+import androidx.lifecycle.lifecycleScope
+import com.yenaly.han1meviewer.constant.FirebaseConstants
+import com.yenaly.han1meviewer.base.PermissionRequester
+import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.logout
-import com.yenaly.han1meviewer.ui.bridge.VideoPageHost
-import com.yenaly.han1meviewer.ui.navigation.main.AccountRoute
-import com.yenaly.han1meviewer.ui.navigation.main.VideoRoute
-import com.yenaly.han1meviewer.ui.navigation.navigateSafely
-import com.yenaly.han1meviewer.ui.navigation.settings.SettingsPreferenceKeys
-import com.yenaly.han1meviewer.ui.screen.home.homepage.HomePageViewModel
-import com.yenaly.han1meviewer.ui.screen.main.MainActivityContent
-import com.yenaly.han1meviewer.util.showAlertDialog
-import com.yenaly.han1meviewer.videoUrlRegex
-import com.yenaly.yenaly_libs.ActivityManager
-import com.yenaly.yenaly_libs.base.frame.FrameActivity
-import com.yenaly.yenaly_libs.utils.showSnackBar
-import com.yenaly.yenaly_libs.utils.textFromClipboard
+import com.yenaly.han1meviewer.base.BaseFragmentActivity
+import com.yenaly.han1meviewer.logic.prefs.AppDataStore
+import com.yenaly.han1meviewer.logic.network.SiteRotationMonitor
+import com.yenaly.han1meviewer.logic.session.AppSession
+import com.yenaly.han1meviewer.logic.session.logout
+import com.yenaly.han1meviewer.logic.session.logoutAndPersist
+import com.yenaly.han1meviewer.ui.player.VideoPageHost
+import com.yenaly.han1meviewer.ui.component.feedback.ActionPrompts
+import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
+import com.yenaly.han1meviewer.ui.navigation.VideoRoute
+import com.yenaly.han1meviewer.ui.main.MainActivityContent
+import com.yenaly.han1meviewer.ui.home.viewmodel.HomePageViewModel
+import com.yenaly.han1meviewer.util.ext.ActivityManager
+import com.yenaly.han1meviewer.util.clip.ClipboardVideoLinkGuard
+import com.yenaly.han1meviewer.util.analytics.HAnalytics
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableSharedFlow
-import java.util.Locale
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
  * @project Hanime1
  * @author Yenaly Liew
  * @time 2022/06/08 008 17:35
  */
-class MainActivity : FrameActivity(), PermissionRequester {
+@AndroidEntryPoint
+class MainActivity : BaseFragmentActivity(), PermissionRequester {
+
+    @Inject
+    lateinit var appSession: AppSession
 
     val viewModel by viewModels<HomePageViewModel>()
 
-    lateinit var navController: NavHostController
+    lateinit var navigator: com.yenaly.han1meviewer.ui.navigation.Navigator
     private var showAuthGuard by mutableStateOf(true)
     private val pendingNavigationRequests = MutableSharedFlow<Intent>(extraBufferCapacity = 1)
     private var currentVideoHost: VideoPageHost? = null
+    private var pendingClipboardCheck = false
+
+    var showSiteSwitchConfirm by mutableStateOf(false)
+        private set
+    var showLogoutConfirm by mutableStateOf(false)
+        private set
+    private var logoutCloseCurrentPage = false
+
+    /** 检测到站点域名轮换时的新站点地址，非空即弹确认框；见 [SiteRotationMonitor]。 */
+    var rotatedSite by mutableStateOf<String?>(null)
+        private set
 
     companion object {
         private const val REQUEST_WRITE_EXTERNAL_STORAGE = 1234
@@ -101,11 +113,10 @@ class MainActivity : FrameActivity(), PermissionRequester {
                 viewModel = viewModel,
                 pendingNavigationRequests = pendingNavigationRequests,
                 showAuthGuard = showAuthGuard,
-                onOpenAccount = { navController.navigateSafely(AccountRoute) },
-                onLogoutClick = { showLogoutConfirmDialog() },
+                onLogoutClick = { requestLogout(false) },
                 onRequireLogin = { gotoLoginActivity() },
-                onSwitchSiteClick = { showSiteSwitchDialog() },
-                onNavigateControllerReady = { controller -> navController = controller },
+                onSwitchSiteClick = { requestSiteSwitch() },
+                onNavigateControllerReady = { navigator = it },
             )
         }
     }
@@ -113,14 +124,13 @@ class MainActivity : FrameActivity(), PermissionRequester {
     override fun onCreate(savedInstanceState: Bundle?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             installSplashScreen().apply {
-                setKeepOnScreenCondition { !hasAuthenticated }
+                // 设置快照就绪前留在系统开屏，避免首帧闪默认主题
+                setKeepOnScreenCondition { !hasAuthenticated || !AppDataStore.isReady }
             }
         }
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
-        val useLock = prefs.getBoolean("use_lock_screen", false)
+        val useLock = Preferences.useLockScreen
 
         if (useLock && isDeviceSecureCompat(this)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -137,7 +147,7 @@ class MainActivity : FrameActivity(), PermissionRequester {
                 )
             } else {
                 // Android 7~8，不支持 BiometricPrompt
-                Toast.makeText(this, R.string.not_compact_lock_screen, Toast.LENGTH_SHORT).show()
+                GlobalToasts.show(getString(R.string.not_compact_lock_screen), level = GlobalToasts.ToastLevel.WARNING)
                 hasAuthenticated = true
                 showAuthGuard = false
                 initData()
@@ -147,11 +157,12 @@ class MainActivity : FrameActivity(), PermissionRequester {
             showAuthGuard = false
             initData()
         }
-        pendingNavigationRequests.tryEmit(intent)
-    }
-
-    override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(applyAppLocale(newBase))
+        val launchIntent = intent
+        observeSiteRotation()
+        lifecycleScope.launch {
+            pendingNavigationRequests.subscriptionCount.first { it > 0 }
+            pendingNavigationRequests.emit(launchIntent)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -206,12 +217,16 @@ class MainActivity : FrameActivity(), PermissionRequester {
     override fun onStart() {
         super.onStart()
         registerPipReceiver()
-        window.decorView.post {
-            textFromClipboard?.let {
-                videoUrlRegex.find(it)?.groupValues?.get(1)?.let { videoCode ->
-                    showFindRelatedLinkSnackBar(videoCode)
-                }
-            }
+        pendingClipboardCheck = true
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Android 10+ 只有在窗口获得焦点时才能读取剪贴板。
+        // 每次回到应用只检查一次，避免弹窗等焦点变化导致重复读取。
+        if (hasFocus && pendingClipboardCheck) {
+            pendingClipboardCheck = false
+            ClipboardVideoLinkGuard.findNewVideoCode()?.let(::showClipboardLinkPrompt)
         }
     }
 
@@ -235,60 +250,47 @@ class MainActivity : FrameActivity(), PermissionRequester {
         unregisterReceiver(pipActionReceiver)
     }
 
-    private fun applyAppLocale(context: Context): Context {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        val lang = prefs.getString("app_language", "system") ?: "system"
-
-        val newLocale = when (lang) {
-            "zh-rCN" -> Locale.SIMPLIFIED_CHINESE
-            "zh" -> Locale.TRADITIONAL_CHINESE
-            "en" -> Locale.ENGLISH
-            "ja" -> Locale.JAPANESE
-            else -> Resources.getSystem().configuration.locales.get(0)
-        }
-
-        Locale.setDefault(newLocale)
-
-        val config = Configuration(context.resources.configuration)
-        config.setLocale(newLocale)
-        return context.createConfigurationContext(config)
-    }
-
-    override fun onSupportNavigateUp(): Boolean {
-        return navController.navigateUp() || super.onSupportNavigateUp()
-    }
-
-    private fun showFindRelatedLinkSnackBar(videoCode: String) {
-        showSnackBar(R.string.detect_ha1_related_link_in_clipboard, Snackbar.LENGTH_LONG) {
-            setAction(R.string.enter) {
-                showVideoDetailFragment(videoCode)
-            }
+    /** 剪贴板里出现新的影片链接时，用带操作的底部提示询问是否打开。 */
+    private fun showClipboardLinkPrompt(videoCode: String) {
+        ActionPrompts.show(
+            message = getString(R.string.detect_ha1_related_link_in_clipboard),
+            actionLabel = getString(R.string.enter),
+        ) {
+            // 剪贴板链接跳转埋点
+            HAnalytics.logEvent(
+                FirebaseConstants.EVENT_CLIPBOARD_LINK_OPEN,
+                FirebaseConstants.PARAM_VIDEO_CODE to videoCode,
+            )
+            navigateToVideoDetail(videoCode)
         }
     }
 
-    private fun showSiteSwitchDialog() {
-        val currentSite = Preferences.baseUrl
-        showAlertDialog {
-            setTitle(R.string.confirm_switch_site)
-            setPositiveButton(R.string.sure) { _, _ ->
-                val avSite = HANIME_URL[3]
-                val selectedBaseUrl = Preferences.selectedBaseUrl
-                if (currentSite in ANIME_URL) {
-                    Preferences.preferenceSp.edit(true) {
-                        putString(SettingsPreferenceKeys.SELECTED_BASE_URL, currentSite)
-                        putString(SettingsPreferenceKeys.DOMAIN_NAME, avSite)
-                    }
-                } else {
-                    Preferences.preferenceSp.edit(true) {
-                        putString(SettingsPreferenceKeys.SELECTED_BASE_URL, selectedBaseUrl)
-                        putString(SettingsPreferenceKeys.DOMAIN_NAME, selectedBaseUrl)
-                    }
-                }
-                Handler(Looper.getMainLooper()).postDelayed({
-                    ActivityManager.restart(killProcess = true)
-                }, 500)
+    fun requestSiteSwitch() {
+        showSiteSwitchConfirm = true
+    }
+
+    fun dismissSiteSwitch() {
+        showSiteSwitchConfirm = false
+    }
+
+    fun switchSite(targetUrl: String) {
+        showSiteSwitchConfirm = false
+        // 与官方域名比较：启用自定义镜像站时 baseUrl 是镜像地址，与切换列表里的域名永远不相等
+        if (targetUrl == Preferences.domainName) return
+        // 站点切换埋点
+        HAnalytics.logEvent(
+            FirebaseConstants.EVENT_SITE_SWITCH,
+            FirebaseConstants.PARAM_FROM_URL to Preferences.domainName,
+            FirebaseConstants.PARAM_TO_URL to targetUrl,
+        )
+        // 等设置落盘后再重启进程，否则新域名可能来不及保存
+        lifecycleScope.launch {
+            AppDataStore.settings.update {
+                it.copy(network = it.network.copy(selectedBaseUrl = targetUrl, domainName = targetUrl))
             }
-            setNegativeButton(R.string.no, null)
+            Handler(Looper.getMainLooper()).postDelayed({
+                ActivityManager.restart(killProcess = true)
+            }, 500)
         }
     }
 
@@ -297,17 +299,61 @@ class MainActivity : FrameActivity(), PermissionRequester {
         loginDataLauncher.launch(intent)
     }
 
-    fun showLogoutConfirmDialog(closeCurrentPageOnConfirm: Boolean = false) {
-        showAlertDialog {
-            setTitle(R.string.sure_to_logout)
-            setPositiveButton(R.string.sure) { _, _ ->
-                if (closeCurrentPageOnConfirm) {
-                    navController.popBackStack()
-                }
-                logoutWithRefresh()
-            }
-            setNegativeButton(R.string.no, null)
+    /** 站点域名探测轮换，部分站点会302跳转到最新的域名 */
+    private fun observeSiteRotation() {
+        lifecycleScope.launch {
+            SiteRotationMonitor.proposedSite.collect { rotatedSite = it }
         }
+    }
+
+    fun dismissSiteRotation() = SiteRotationMonitor.dismiss()
+
+    /**
+     * 确认更换到轮换后的新域名：写入设置并登出（登录态绑在旧域名的 cookie 上，换域名后无法延续），
+     * 再重启进程让新地址生效。与 [switchSite] 一样须等设置落盘后再重启，否则新域名可能来不及保存。
+     */
+    fun confirmSiteRotation() {
+        val newSite = rotatedSite ?: return
+        SiteRotationMonitor.dismiss()
+        HAnalytics.logEvent(
+            FirebaseConstants.EVENT_SITE_SWITCH,
+            FirebaseConstants.PARAM_FROM_URL to Preferences.baseUrl,
+            FirebaseConstants.PARAM_TO_URL to newSite,
+        )
+        lifecycleScope.launch {
+            AppDataStore.settings.update { s ->
+                s.copy(
+                    network = s.network.let { n ->
+                        // 启用自定义镜像站时生效地址是 customMirrorSite（baseUrl 由它算出），只改它
+                        if (n.useCustomMirrorSite) n.copy(customMirrorSite = newSite)
+                        else n.copy(domainName = newSite, selectedBaseUrl = newSite)
+                    }
+                )
+            }
+            logoutAndPersist()
+            Handler(Looper.getMainLooper()).postDelayed({
+                ActivityManager.restart(killProcess = true)
+            }, 500)
+        }
+    }
+
+    fun requestLogout(closeCurrentPageOnConfirm: Boolean) {
+        logoutCloseCurrentPage = closeCurrentPageOnConfirm
+        showLogoutConfirm = true
+    }
+
+    fun dismissLogoutConfirm() {
+        showLogoutConfirm = false
+    }
+
+    fun confirmLogout() {
+        showLogoutConfirm = false
+        // 登出埋点
+        HAnalytics.logEvent(FirebaseConstants.EVENT_LOGOUT)
+        if (logoutCloseCurrentPage) {
+            navigator.goBack()
+        }
+        logoutWithRefresh()
     }
 
     fun logoutWithRefresh() {
@@ -315,12 +361,20 @@ class MainActivity : FrameActivity(), PermissionRequester {
         viewModel.getHomePage()
     }
 
-    fun showVideoDetailFragment(videoCode: String, fileUri: String? = null) {
-        navController.navigateSafely(VideoRoute(videoCode, fileUri))
+    fun navigateToVideoDetail(videoCode: String, fileUri: String? = null) {
+        // 走节流 + 去重的安全导航：连点系列列表会叠加压栈并制造多页并存窗口
+        navigator.navigateSafely(VideoRoute(videoCode, fileUri))
     }
 
     fun registerCurrentVideoHost(host: VideoPageHost?) {
         currentVideoHost = host
+    }
+
+    /** 条件注销视频页宿主：仅当 [host] 仍是当前注册者时置空（转场中旧页先于新页销毁）。 */
+    fun unregisterVideoHost(host: VideoPageHost) {
+        if (currentVideoHost === host) {
+            currentVideoHost = null
+        }
     }
 
     private var onGranted: (() -> Unit)? = null
@@ -391,9 +445,7 @@ class MainActivity : FrameActivity(), PermissionRequester {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         val currentFragment = currentVideoHost
-
-        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
-        val allowPip = prefs.getBoolean("allow_pip_mode", true)
+        val allowPip = Preferences.allowPipMode
 
         Log.i("pipmode", "enter pip mode?\n$currentFragment\nallowpip:$allowPip\n")
 

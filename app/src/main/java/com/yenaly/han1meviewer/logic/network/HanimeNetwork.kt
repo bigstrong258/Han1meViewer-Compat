@@ -1,13 +1,14 @@
 package com.yenaly.han1meviewer.logic.network
 
-import com.yenaly.han1meviewer.GETCHU_BASE_URL
-import com.yenaly.han1meviewer.HANIME_BASE_URL
-import com.yenaly.han1meviewer.logic.network.service.HGitHubService
+import com.yenaly.han1meviewer.constant.GETCHU_BASE_URL
+import com.yenaly.han1meviewer.constant.HANIME_BASE_URL
 import com.yenaly.han1meviewer.logic.network.service.GetchuService
+import com.yenaly.han1meviewer.logic.network.service.HGitHubService
 import com.yenaly.han1meviewer.logic.network.service.HanimeBaseService
 import com.yenaly.han1meviewer.logic.network.service.HanimeCommentService
 import com.yenaly.han1meviewer.logic.network.service.HanimeMyListService
 import com.yenaly.han1meviewer.logic.network.service.HanimeSubscriptionService
+import com.yenaly.han1meviewer.util.analytics.HAnalytics
 
 /**
  * @project Hanime1
@@ -52,5 +53,8 @@ object HanimeNetwork {
         getchuService = _getchuService
         commentService = _commentService
         myListService = _myListService
+        subscriptionService = _subscriptionService
+        // 网络设置变化后同步 Crashlytics 上下文键
+        HAnalytics.updateNetworkContextKeys()
     }
 }
