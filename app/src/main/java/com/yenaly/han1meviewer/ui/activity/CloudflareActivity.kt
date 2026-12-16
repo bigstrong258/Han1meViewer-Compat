@@ -102,6 +102,7 @@ class CloudflareActivity : BaseActivity() {
     private fun createWebView(url: String): WebView {
         return WebView(this).apply {
             val wv = this
+            val defaultUserAgent = settings.userAgentString
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
@@ -122,33 +123,26 @@ class CloudflareActivity : BaseActivity() {
                 ): Boolean = false
             }
 
-            evaluateJavascript("navigator.userAgent") { output ->
-                val userAgent = output
-                    .removeSurrounding("\"")
-                    .replace("\\\"", "\"")
-                    .replace("\\\\", "\\")
-                val chromePattern = "Chrome/(\\d+\\.\\d+\\.\\d+\\.\\d+)".toRegex()
-                val versionCode =
-                    chromePattern.find(userAgent)?.groupValues?.getOrNull(1) ?: userAgent
-                Log.i("webViewVersion", "Version: $versionCode")
-                Log.i("webViewVersion", "UserAgent: $userAgent")
-                runOnUiThread {
-                    var t = getString(R.string.complete_cloudflare_verification_with_warning)
-                    t += getString(R.string.current_webview_version, versionCode)
-                    try {
-                        val parts = versionCode.split(".").map { it.toIntOrNull() ?: 0 }
-                        if (parts.size >= 4) {
-                            if (parts[0] < 120) {
-                                t += getString(R.string.webview_version_too_low)
-                            }
-                        } else {
-                            t += getString(R.string.webview_version_unknown)
+            val versionCode = WebViewUpgradeUtil.getActiveWebViewVersion(defaultUserAgent)
+            val pkgName = WebViewUpgradeUtil.getActiveWebViewPackageName()
+            Log.i("webViewVersion", "Package: $pkgName, Version: $versionCode")
+            Log.i("webViewVersion", "DefaultUserAgent: $defaultUserAgent")
+            runOnUiThread {
+                var t = getString(R.string.complete_cloudflare_verification_with_warning)
+                t += getString(R.string.current_webview_version, versionCode)
+                try {
+                    val parts = versionCode.split(".").map { it.toIntOrNull() ?: 0 }
+                    if (parts.size >= 4) {
+                        if (parts[0] < 120) {
+                            t += getString(R.string.webview_version_too_low)
                         }
-                    } catch (_: Exception) {
-                        t += getString(R.string.version_check_failed)
+                    } else {
+                        t += getString(R.string.webview_version_unknown)
                     }
-                    tipTextState.value = t
+                } catch (_: Exception) {
+                    t += getString(R.string.version_check_failed)
                 }
+                tipTextState.value = t
             }
 
             webChromeClient = object : WebChromeClient() {

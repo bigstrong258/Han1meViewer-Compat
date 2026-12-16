@@ -246,9 +246,8 @@ dependencies {
     implementation(libs.crashx)
     // debugImplementation(libs.leak.canary)
 
-    // WebviewUpgrade
-    implementation("io.github.jonanorman.android.webviewup:core:0.1.0")
-    implementation("io.github.jonanorman.android.webviewup:download-source:0.1.0")
+    // WebViewUpgrade (vendored from JonaNorman/WebViewUpgrade main for Android 14-16 & multi-process support)
+    implementation(project(":webviewup-core"))
 }
 
 /**
