@@ -817,6 +817,8 @@ Recommendations are as follows:\n
     <string name="webview_upgrade_complete_restart">WebView updated successfully. Please clear the app from recents and reopen it.</string>
     <string name="webview_upgrade_restart_required">WebView is ready. Please clear the app from recents and reopen it.</string>
     <string name="webview_upgrade_failed">WebView update failed</string>
+    <string name="webview_upgrade_complete_with_version">WebView updated successfully (%1$s active).</string>
+    <string name="webview_upgrade_failed_fallback">Bundled WebView failed to mount; continuing with system WebView.</string>
     <string name="webview_upgrade_other_brand_hint">The system WebView will be used. Verification may fail if it is too old; update WebView through the app store or a system update when possible, or continue trying to use this app if no update is available.</string>
     <string name="webview_upgrade_samsung_unsupported">The bundled WebView is disabled on Samsung devices, so the system WebView will be used. Update it through the app store or a system update when possible.</string>
     <string name="webview_init_failed_fallback_restart">Bundled WebView failed to initialize on this device and has been disabled automatically. Please clear the app from recents and reopen it to use the system WebView.</string>

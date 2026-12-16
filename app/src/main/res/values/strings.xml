@@ -849,6 +849,8 @@
     <string name="webview_upgrade_complete_restart">WebView 更新成功，請手動清理後台並重新開啟應用</string>
     <string name="webview_upgrade_restart_required">WebView 已準備，請手動清理後台並重新開啟應用</string>
     <string name="webview_upgrade_failed">WebView 更新失敗</string>
+    <string name="webview_upgrade_complete_with_version">WebView 更新成功，已啟用高版本核心（%1$s）</string>
+    <string name="webview_upgrade_failed_fallback">內建 WebView 掛載失敗，將繼續使用系統 WebView</string>
     <string name="webview_upgrade_other_brand_hint">目前將繼續使用系統 WebView。版本過低時驗證可能失敗；如有條件請透過應用程式商店或系統更新 WebView，無法更新也可以繼續嘗試使用本應用程式</string>
     <string name="webview_upgrade_samsung_unsupported">三星裝置不啟用內建 WebView，將繼續使用系統 WebView；如有條件請透過應用程式商店或系統更新 WebView</string>
     <string name="webview_init_failed_fallback_restart">內建 WebView 在目前系統初始化失敗，已自動切換回系統 WebView。請徹底清理後台並重新開啟應用後再試。</string>

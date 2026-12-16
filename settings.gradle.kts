@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Han1meViewer"
 include(":app")
+include(":webviewup-core")

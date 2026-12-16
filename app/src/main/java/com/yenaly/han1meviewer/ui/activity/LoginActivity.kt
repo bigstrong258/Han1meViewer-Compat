@@ -136,8 +136,17 @@ class LoginActivity : BaseActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(): WebView {
         return WebView(this).apply {
-            CookieManager.getInstance().removeAllCookies(null)
-            CookieManager.getInstance().flush()
+            val wv = this
+            val defaultUserAgent = settings.userAgentString
+            val activeVersion = WebViewUpgradeUtil.getActiveWebViewVersion(defaultUserAgent)
+            val activePackage = WebViewUpgradeUtil.getActiveWebViewPackageName()
+            Log.i(TAG, "Login WebView package=$activePackage, version=$activeVersion")
+            CookieManager.getInstance().apply {
+                removeAllCookies(null)
+                flush()
+                setAcceptCookie(true)
+                setAcceptThirdPartyCookies(wv, true)
+            }
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.userAgentString = USER_AGENT
