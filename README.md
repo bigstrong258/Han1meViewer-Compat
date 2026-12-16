@@ -2,22 +2,22 @@
 
 本仓库是基于社区上游 [misaka10032w/Han1meViewer](https://github.com/misaka10032w/Han1meViewer) 维护的 Huawei / HarmonyOS 兼容分支，主要用于解决部分华为设备因系统 WebView 版本较低而无法通过 Cloudflare 验证的问题。
 
-当前正式版本：[v0.27.0-harmonyos-r2](https://github.com/bigstrong258/Han1meViewer-Compat/releases/tag/v0.27.0-harmonyos-r2%2B26082107)
+当前正式版本：[v1.7.0-harmonyos-r1](https://github.com/bigstrong258/Han1meViewer-Compat/releases/tag/v1.7.0-harmonyos-r1%2B26121602)
 
 ## 下载与安装
 
-- 正式版 APK：[Han1meViewer-v0.27.0-release+26082107.apk](https://github.com/bigstrong258/Han1meViewer-Compat/releases/download/v0.27.0-harmonyos-r2%2B26082107/Han1meViewer-v0.27.0-release%2B26082107.apk)
+- 正式版 APK：[Han1meViewer-v1.7.0-release+26121602.apk](https://github.com/bigstrong258/Han1meViewer-Compat/releases/download/v1.7.0-harmonyos-r1%2B26121602/Han1meViewer-v1.7.0-release%2B26121602.apk)
 - GitHub Releases 是本项目唯一的正式下载渠道；Pre-release 仅用于兼容性测试。
-- 从 `v0.27.0 Preview 1` 或 `v0.27.0-harmonyos-r1` 升级时可以直接覆盖安装。
+- 从 `v0.27.0 Preview 1`、`v0.27.0-harmonyos-r1` 或 `v0.27.0-harmonyos-r2` 升级时可以直接覆盖安装。
 - `v0.26.0` 及更早版本使用旧签名，无法覆盖安装正式版。请先备份需要的数据，再卸载旧版；卸载会清除应用数据。
-- r2 APK SHA-256：`8BBAA0A4058DD3EBDF6372E4BE4008F9C944D1FF745F4217018C0939DC2D2804`。
+- 当前 APK SHA-256：`1808CD6EFBE1D4BC383434826105BBB632DEFC4A34F173F1A603A7E6ED946B78`。
 - 新长期签名证书 SHA-256：`39798C23DEB3497BF7A8EDD042EF93803F921A7CDD354F5FC775008C467D5B4D`。
 
 ## Huawei / HarmonyOS 兼容说明
 
-- 集成 [WebViewUpgrade](https://github.com/JonaNorman/WebViewUpgrade)，在 Huawei / HarmonyOS 设备上尝试为本应用挂载内置 WebView 内核，不会替换系统全局 WebView，也不会影响其他应用。
+- 集成 [WebViewUpgrade](https://github.com/JonaNorman/WebViewUpgrade)（以本地模块 `:webviewup-core` 接入最新 `main` 源码，支持 Android 10–16 及多进程沙盒渲染，已在 HarmonyOS 7 卓易通 Android 16 容器实测通过），在 Huawei / HarmonyOS 设备上尝试为本应用挂载内置 WebView 内核，不会替换系统全局 WebView，也不会影响其他应用。
 - 当前内置 Chromium WebView 版本为 `146.0.7680.115`，资产位于 `app/src/main/assets/com.google.android.webview.mp3`。
-- 内置内核仅在设备品牌/制造商识别为 Huawei、Android 10（API 29）及以上且支持 ARM64 时自动启用。
+- 内置内核仅在设备品牌/制造商识别为 Huawei、Android 10（API 29）及以上且支持 ARM64 时自动启用；若个别旧版 ROM 初始化内置内核失败，将自动触发熔断并在下次启动回退系统 WebView，避免循环闪退。
 - 非 Huawei、Samsung 或不满足上述条件的设备继续使用系统 WebView，不会被禁止使用本应用；若版本过低，登录或 Cloudflare 验证仍可能失败。
 - 不对所有品牌自动注入内置内核，因为不同 ROM 的 WebView provider 签名策略不同，强制替换可能导致冷启动崩溃。
 - 更新源、公告源、反馈入口已指向本 fork。
@@ -30,14 +30,14 @@
 - 本 fork 最初借鉴的是 GitHub 用户 [HitHate](https://github.com/HitHate) 于 2026 年 3 月 13 日在上游 [Discussion #319《鸿蒙4.2使用WebViewUpgrade把webview更新成功了》](https://github.com/misaka10032w/Han1meViewer/discussions/319) 中分享并验证的 Han1meViewer / HarmonyOS 4.2 实践方案。
 - 本分支自 2026 年 3 月 17 日起在上述方案基础上完成接入，此后继续处理内核打包压缩、设备分流、重启提示、构建签名与兼容性保护。此前若有表述使人误以为这些基础方案由本 fork 首创，以本说明为准。
 
-## 首次启动与 Cloudflare 验证
+## 首次启动、登录与 Cloudflare 验证
 
-由于 Android 系统在单个进程生命周期内只会初始化一次 WebView，首次准备内置 WebView 后，通常需要手动清理后台并重新打开应用：
+由于 Android 系统在单个进程生命周期内只会初始化一次 WebView，当前版本进入登录页或 Cloudflare 验证页时会先短暂等待内置 WebView 挂载完成后再加载页面：
 
-1. 首次进入登录页或 Cloudflare 验证页时，符合条件的 Huawei 设备会尝试准备内置 WebView。
-2. 如果看到“正在更新 WebView，完成后请手动清理后台并重新打开应用”之类提示，请等待数秒后从最近任务中清理应用后台。
-3. 重新打开应用后，再次进入验证页，此时内置高版本 WebView 通常会生效。
-4. 第二次进入后，若高版本内核已挂载成功，将不再提示重新打开应用。
+1. 首次进入登录页或 Cloudflare 验证页时，符合条件的 Huawei 设备会显示短暂准备进度并挂载内置 WebView，挂载成功后会提示生效版本号（如 `146.0.7680.115`）。
+2. 如果此前进程中已有其他入口提前初始化了系统 WebView，会看到“WebView 已准备，请手动清理后台并重新打开应用”的提示，按提示清理后台重开即可。
+3. 若首次尝试 Google 登录时仍遇到浏览器校验提示，可返回重试登录或清理后台重开一次再试。
+4. 若个别不兼容 ROM 初始化内置内核失败，应用会自动记录熔断并在下次启动回退系统 WebView，不会循环闪退。
 
 其他设备会直接继续使用系统 WebView。如无法更新系统 WebView，仍可尝试使用本应用；只有实际遇到登录或 Cloudflare 验证失败时，才需要进一步处理。
 
@@ -55,13 +55,13 @@
 - Android / HarmonyOS 版本
 - 系统 WebView 版本
 - Han1meViewer 版本号
-- 是从旧签名版本全新安装，还是从 `v0.27.0 Preview 1` / `v0.27.0-harmonyos-r1` 覆盖安装
+- 是从旧签名版本全新安装，还是从 `v0.27.0 Preview 1` / `r1` / `r2` 覆盖安装
 - 异常发生前正在进行的操作
 - 如果方便，请附截图、录屏或 logcat
 
 ## 与上游的关系
 
-社区上游 [misaka10032w/Han1meViewer](https://github.com/misaka10032w/Han1meViewer) 在短暂关闭后现已重新开放并恢复维护。本兼容分支继续跟随上游提交，本次已同步至上游标签 [v1.7.0-release+26121121](https://github.com/misaka10032w/Han1meViewer/releases/tag/v1.7.0-release%2B26121121)（`104fee1f`），同时独立维护 Firebase、发布流程和 Huawei / HarmonyOS WebView 兼容逻辑。通用功能问题可优先向上游反馈；仅涉及本分支的 Huawei / HarmonyOS、Firebase、签名或发布问题请提交到本仓库。
+社区上游 [misaka10032w/Han1meViewer](https://github.com/misaka10032w/Han1meViewer) 在短暂关闭后现已重新开放并恢复维护。本兼容分支继续跟随上游提交，本次已同步至上游标签 [v1.7.0-release+26121121](https://github.com/misaka10032w/Han1meViewer/releases/tag/v1.7.0-release%2B26121121)（`104fee1f`）并合入其后 3 项崩溃热修（getchu / 关键帧重复 key、下载前台服务超时），同时独立维护 Firebase、发布流程和 Huawei / HarmonyOS WebView 兼容逻辑。通用功能问题可优先向上游反馈；仅涉及本分支的 Huawei / HarmonyOS、Firebase、签名或发布问题请提交到本仓库。
 
 ---
 
