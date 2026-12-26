@@ -3,7 +3,7 @@
 aboutlibraries = "15.3.0"
 androidGradle = "9.5.3"
 biometric = "1.4.0"
-coilCompose = "3.6.3"
+coilCompose = "3.7.0"
 composeAvatarCropper = "1.0.0"
 coreSplashscreen = "1.2.0"
 crashx = "7.0.1"
