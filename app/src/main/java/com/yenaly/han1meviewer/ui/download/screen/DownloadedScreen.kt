@@ -1,5 +1,12 @@
 package com.yenaly.han1meviewer.ui.download.screen
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,23 +23,24 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -116,11 +124,28 @@ fun DownloadedScreen(
         return
     }
 
+    val listBottomPadding by animateDpAsState(
+        targetValue = if (uiState.multiSelectMode) 72.dp else 8.dp,
+        animationSpec = tween(220),
+        label = "downloaded_list_bottom_padding",
+    )
+    val downloadedItems = remember(uiState.downloadedNodes) {
+        uiState.downloadedNodes.filterIsInstance<DownloadItemNode>()
+    }
+    val selectedVideos = downloadedItems
+        .filter { it.data.video.id in uiState.selectedVideoIds }
+        .map { it.data }
+    // 退出多选时会立即清空选中项，保留上一次的数量让操作区滑出时内容不闪动
+    var retainedSelectedCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(uiState.multiSelectMode, selectedVideos.size) {
+        if (uiState.multiSelectMode) retainedSelectedCount = selectedVideos.size
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = listState,
-            contentPadding = PaddingValues(bottom = if (uiState.multiSelectMode) 72.dp else 8.dp),
+            contentPadding = PaddingValues(bottom = listBottomPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(uiState.downloadedNodes, key = {
@@ -185,36 +210,46 @@ fun DownloadedScreen(
             }
         }
 
-        if (uiState.multiSelectMode) {
-            val selectedVideos = uiState.downloadedNodes
-                .filterIsInstance<DownloadItemNode>()
-                .filter { it.data.video.id in uiState.selectedVideoIds }
-                .map { it.data }
-
+        AnimatedVisibility(
+            visible = uiState.multiSelectMode,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(animationSpec = tween(220)) { it } +
+                    fadeIn(tween(180)),
+            exit = slideOutVertically(animationSpec = tween(200)) { it } +
+                    fadeOut(tween(120)),
+        ) {
             BatchActionBar(
-                selectedCount = selectedVideos.size,
-                totalCount = uiState.downloadedNodes.filterIsInstance<DownloadItemNode>().size,
+                selectedCount = if (uiState.multiSelectMode) {
+                    selectedVideos.size
+                } else {
+                    retainedSelectedCount
+                },
+                totalCount = downloadedItems.size,
                 onToggleSelectAll = {
-                    val nodes = uiState.downloadedNodes.filterIsInstance<DownloadItemNode>()
-                    if (selectedVideos.size == nodes.size) {
-                        nodes.forEach { onEvent(DownloadEvent.OnToggleVideoSelection(it.data.video.id)) }
-                    } else {
-                        nodes.filter { it.data.video.id !in uiState.selectedVideoIds }
-                            .forEach { onEvent(DownloadEvent.OnToggleVideoSelection(it.data.video.id)) }
+                    if (uiState.multiSelectMode) {
+                        if (selectedVideos.size == downloadedItems.size) {
+                            downloadedItems.forEach {
+                                onEvent(DownloadEvent.OnToggleVideoSelection(it.data.video.id))
+                            }
+                        } else {
+                            downloadedItems
+                                .filter { it.data.video.id !in uiState.selectedVideoIds }
+                                .forEach {
+                                    onEvent(DownloadEvent.OnToggleVideoSelection(it.data.video.id))
+                                }
+                        }
                     }
                 },
-                onExitMultiSelect = { onEvent(DownloadEvent.OnToggleMultiSelect) },
                 onDeleteSelected = {
-                    if (selectedVideos.isNotEmpty()) {
+                    if (uiState.multiSelectMode && selectedVideos.isNotEmpty()) {
                         pendingBatchDeleteVideos = selectedVideos
                     }
                 },
                 onMoveSelected = {
-                    if (selectedVideos.isNotEmpty()) {
+                    if (uiState.multiSelectMode && selectedVideos.isNotEmpty()) {
                         onEvent(DownloadEvent.OnBatchMoveRequest)
                     }
                 },
-                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }
@@ -223,7 +258,7 @@ fun DownloadedScreen(
         ConfirmDialog(
             visible = true,
             title = stringResource(R.string.delete),
-            message = stringResource(R.string.confirm_delete_videos, videos.size),
+            message = pluralStringResource(R.plurals.confirm_delete_videos, videos.size, videos.size),
             confirmText = stringResource(R.string.confirm),
             dismissText = stringResource(R.string.cancel),
             onConfirm = {
@@ -240,7 +275,6 @@ private fun BatchActionBar(
     selectedCount: Int,
     totalCount: Int,
     onToggleSelectAll: () -> Unit,
-    onExitMultiSelect: () -> Unit,
     onDeleteSelected: () -> Unit,
     onMoveSelected: () -> Unit,
     modifier: Modifier = Modifier,
@@ -259,28 +293,16 @@ private fun BatchActionBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 12.dp),
+                .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                IconButton(onClick = onExitMultiSelect) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.close),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Text(
-                    text = "${selectedCount}/${totalCount}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+            Text(
+                text = "${selectedCount}/${totalCount}",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -379,7 +401,6 @@ private fun BatchActionBarPreview() {
             selectedCount = 10,
             totalCount = 19,
             onToggleSelectAll = { },
-            onExitMultiSelect = { },
             onDeleteSelected = { },
             onMoveSelected = { }
         )

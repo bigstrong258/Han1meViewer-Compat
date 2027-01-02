@@ -24,6 +24,7 @@ import com.yenaly.han1meviewer.BuildConfig
 import com.yenaly.han1meviewer.constant.DOWNLOAD_NOTIFICATION_CHANNEL
 import com.yenaly.han1meviewer.constant.FIREBASE_REALTIME_DATABASE
 import com.yenaly.han1meviewer.constant.FirebaseConstants
+import com.yenaly.han1meviewer.logic.crash.CrashRecorder
 import com.yenaly.han1meviewer.logic.prefs.Preferences
 import com.yenaly.han1meviewer.R
 import com.yenaly.han1meviewer.constant.UPDATE_NOTIFICATION_CHANNEL
@@ -172,6 +173,7 @@ class HanimeApplication : BaseApplication(), SingletonImageLoader.Factory, Confi
         }
         val selected = Preferences.fakeLauncherIcon
         switchLauncher(selected)
+        CrashRecorder.init(this)
     }
 
     private fun initFirebase() {
