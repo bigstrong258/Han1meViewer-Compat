@@ -33,12 +33,39 @@
     <string name="expand">展开</string>
     <string name="series_video">系列影片</string>
     <string name="auto_play_next">自动续播</string>
+    <string name="reverse_series_order">倒序</string>
     <string name="related_video">相关影片</string>
     <string name="related_video_as_tab">相关影片独立标签页</string>
     <string name="related_video_as_tab_summary">开启后播放页在“简介、评论”后新增“相关影片”标签页；平板横屏下标签页移至右侧，播放器垂直居中</string>
     <string name="now_playing">现正播放</string>
-    <string name="view_more_replies">查看 %1$d 条回复</string>
+    <plurals name="view_more_replies">
+        <item quantity="other">查看 %1$d 条回复</item>
+    </plurals>
     <string name="comment_not_found">未发现评论</string>
+    <string name="my_comments_and_replies">我的评论与回复</string>
+    <string name="my_comments_desc">查看已发表的评论与回复</string>
+    <string name="comment_filter_all">全部</string>
+    <string name="comment_filter_comments">评论</string>
+    <string name="comment_filter_replies">回复</string>
+    <string name="no_comment_history">尚未发表评论或回复</string>
+    <string name="comment_target_not_found">找不到这条评论，可能已被删除</string>
+    <string name="notifications">通知</string>
+    <string name="notification_filter_unread">未读</string>
+    <string name="notification_filter_replies">评论与回复</string>
+    <string name="notification_filter_likes">赞好与订阅</string>
+    <string name="notification_filter_system">系统</string>
+    <string name="no_notifications">暂无通知</string>
+    <string name="no_system_notifications">目前没有系统通知</string>
+    <string name="notifications_with_unread">通知，%1$s 条未读</string>
+    <string name="profile_with_unread">我的，%1$s 条未读</string>
+    <string name="notification_read_failed">标记已读失败，请稍后重试</string>
+    <string name="mark_all_read">全部已读</string>
+    <string name="mark_all_read_title">全部标为已读？</string>
+    <string name="mark_all_read_message">这会把当前所有未读通知标为已读，且无法撤销。</string>
+    <string name="all_notifications_read">已将全部通知标为已读</string>
+    <string name="mark_all_read_failed">部分通知标记失败，请稍后重试</string>
+    <string name="notification_type_like">点赞</string>
+    <string name="notification_type_reply">回复</string>
     <string name="hanime_list">新番列表</string>
     <string name="latest_hanime_list_monthly">%s 里番新番列表</string>
     <string name="preview_page_updating_getchu_hint">暂无新番预告，可先查看 Getchu 新番预告。Getchu 可能需要 VPN 才能正常访问。</string>
@@ -144,6 +171,11 @@
     <string name="update_error_no_release">检查更新失败：当前没有可用的发行版本或构建产物，请稍后再试。</string>
     <string name="update_error_server">检查更新失败：GitHub 服务器暂时无法响应（%s），请稍后重试。</string>
     <string name="update_error_network">检查更新失败：网络连接异常（%s），请检查网络或代理设置后重试。</string>
+    <string name="update_error_remote_config_failed">无法读取远端配置（%1$s）：%2$s</string>
+    <string name="update_error_ci_channel_disabled">CI 更新频道已被远端开关（%1$s）下线</string>
+    <string name="update_error_ci_no_artifact">CI 工作流（%1$s）没有可下载的构建产物</string>
+    <string name="update_error_release_no_asset">Release %1$s 没有任何可下载的安装包</string>
+    <string name="update_error_empty_ci_archive">下载到的 CI 压缩包内容为空（%1$s）</string>
     <string name="update_error_download_rate_limited">下载更新失败：GitHub 的请求次数已达上限，请稍后重试或前往 GitHub Releases 手动下载。</string>
     <string name="update_error_download_bad_credentials">下载更新失败：内置的 GitHub 访问令牌无效或已过期，请前往 GitHub Releases 手动下载。</string>
     <string name="update_error_download_artifact_expired">下载更新失败：对应的构建产物已过期或被清理，请改用正式版本或稍后再试。</string>
@@ -205,7 +237,9 @@
     <string name="h_keyframe_manage">关键H帧管理</string>
     <string name="when_countdown_remind">何时开始倒计时提醒</string>
     <string name="show_prompt_when_countdown">倒计时显示提示</string>
-    <string name="will_remind_before_d_seconds">将会在 %d 秒前倒计时提醒</string>
+    <plurals name="will_remind_before_d_seconds">
+        <item quantity="other">将会在 %d 秒前倒计时提醒</item>
+    </plurals>
     <string name="shared_h_keyframes_enable">采用共享关键H帧集</string>
     <string name="shared_h_keyframe_manage">共享关键H帧管理</string>
     <string name="shared_h_keyframe_manage_tip">欢迎到 GitHub 上面提交你的关键H帧，如果不会提交，讨论区有教学文档参考</string>
@@ -292,7 +326,9 @@
     <string name="reason_for_download_notification">请同意通知权限，及时收到下载信息！</string>
     <string name="msg_deny_download_notification">进行或完成时不会通知哦</string>
     <string name="at_any_time">随时</string>
-    <string name="which_days">%d天</string>
+    <plurals name="which_days">
+        <item quantity="other">%d天</item>
+    </plurals>
     <string name="last_update_popup_check_time">最近更新弹窗跳出时刻：\n%s</string>
     <string name="no_update_popup_yet">最近还没跳出过更新窗口哦</string>
     <string name="share_to_others_tip">复制以下内容，分享给其他人，可以通过顶部右侧添加按钮来将其存入设备：\n%s</string>
@@ -333,7 +369,9 @@
     <string name="delete_history">删除历史记录</string>
     <string name="sure_to_delete_all_histories">是否将影片观看历史记录全部删除🤔</string>
     <string name="long_press_to_delete_all_histories">长按可以删除历史记录哦，右上角的删除按钮是负责删除全部历史记录的！</string>
-    <string name="watch_history_total_count">共 %1$d 条记录</string>
+    <plurals name="watch_history_total_count">
+        <item quantity="other">共 %1$d 条记录</item>
+    </plurals>
     <string name="watch_history_delete_all_title">清空历史记录</string>
     <string name="watch_history_clear_all">清空</string>
     <string name="watch_history_empty_title">暂无观看历史</string>
@@ -369,8 +407,6 @@
     <string name="interval_must_greater_than_d">间隔太短，必须大于%ds</string>
     <string name="load_reply_failed">加载回复失败了捏</string>
     <string name="send_failed">发送失败！</string>
-    <string name="sending_reply">发表回复中</string>
-    <string name="send_success">发送成功！</string>
     <string name="there_is_a_small_issue">出了点小问题…</string>
     <string name="already_in_queue">在队列中</string>
     <string name="added_to_download_queue">已加入下载队列</string>
@@ -431,7 +467,6 @@
     <string name="download_error_connect">无法连接到下载服务器，请切换网络或稍后重试。</string>
     <string name="download_error_cancelled">下载已暂停。</string>
     <string name="download_error_storage">无法写入下载文件，请检查存储空间、目录权限或重新选择下载目录。</string>
-    <string name="download_error_range_not_supported">服务器不支持从断点位置继续下载，请删除该任务后重新下载。</string>
     <string name="download_error_link_invalid">下载链接已失效或被服务器拒绝，请删除该任务后重新下载。</string>
     <string name="download_error_file_info">无法获取文件大小或下载信息，请稍后重试。</string>
     <string name="custom">自定义</string>
@@ -454,7 +489,7 @@
     <string name="analytics_summary">长按了解开启对开发者的重要性</string>
     <string name="analytics_title">使用情况统计</string>
     <string name="privacy">隐私</string>
-    <string name="about_analytics_summary">您同意让开发者收集您的设备信息与使用情况吗？这将对开发有很大帮助。&lt;br&gt;&lt;br&gt;数据统计服务由 Google Analytics for Firebase 提供，其隐私政策可在 &lt;a href=&quot;https://www.google.com/policies/privacy/&quot;&gt;https://www.google.com/policies/privacy/&lt;/a&gt; 查看。&lt;br&gt;&lt;br&gt;若您同意参与数据统计，您的设备信息与应用使用情况将会被记录，其包括但不限于：Android API 版本、设备型号、语言所在地、本应用版本号、会话时长、应用功能使用次数。开发者承诺以下信息并不会被记录：电话号码、电子邮件地址、IMEI。&lt;br&gt;&lt;br&gt;在您同意参与数据统计之前，您的信息不会被记录。&lt;br&gt;&lt;br&gt;被记录的数据会由 Google Analytics for Firebase 进行分析，分析报表仅可被本应用开发者访问。</string>
+    <string name="about_analytics_summary">您同意让开发者收集您的设备信息与使用情况吗？这将对开发有很大帮助。&lt;br&gt;&lt;br&gt;数据统计服务由 Google Analytics for Firebase 提供，其隐私政策可在 &lt;a href=&quot;https://www.google.com/policies/privacy/&quot;&gt;https://www.google.com/policies/privacy/&lt;/a&gt; 查看。&lt;br&gt;&lt;br&gt;若您同意参与数据统计，您的设备信息与应用使用情况将会被记录，其包括但不限于：Android API 版本、设备型号、语言所在地、本应用版本号、会话时长、应用功能使用次数。开发者承诺以下信息并不会被记录：电话号码、电子邮件地址、IMEI。&lt;br&gt;&lt;br&gt;在您同意参与数据统计之前，使用情况信息不会被记录。&lt;br&gt;&lt;br&gt;被记录的数据会由 Google Analytics for Firebase 进行分析，分析报表仅可被本应用开发者访问。&lt;br&gt;&lt;br&gt;另外，为排查故障，正式版会通过 Firebase Crashlytics 上报崩溃报告，该行为不受上面的统计开关控制。崩溃报告包含：设备型号与系统版本、应用版本与构建类型、崩溃线程与调用栈，以及崩溃时的网络与设置状态（当前站点、是否使用镜像或代理、是否启用 DoH、是否已登录，最后一项仅为“是”或“否”），不含 Cookie 和账号凭据。原生库崩溃的报告为 minidump 格式，可能包含崩溃线程栈附近的一小段内存。报告仅可被本应用开发者查看。崩溃页上的“回报错误”仅在您点击后通过系统分享发出。</string>
     <string name="about_analytics">关于使用情况统计</string>
     <string name="website_blocked_msg_2">网站被加固，修改为另外一个域名可能有奇效！</string>
     <string name="website_blocked_msg_3">可以提醒一下开发者，但不要催，网站被加固跟他没有任何关系哦～</string>
@@ -499,6 +534,10 @@
     <string name="default_video_quilty">默认分辨率</string>
     <string name="my_subscribe">我的订阅</string>
     <string name="subscribed_artists_count">已关注作者（%1$d）</string>
+    <string name="special_follow">特别关注</string>
+    <string name="special_follow_added">已设为特别关注</string>
+    <string name="special_follow_removed">已取消特别关注</string>
+    <string name="special_follow_help">长按已关注作者的头像，即可设为「特别关注」；再次长按可取消。\n\n特别关注的作者会显示图钉图标，并置顶排在列表最前面。\n\n此标记仅保存在本机，不会改变网站上的关注状态。</string>
     <string name="swipe_more">向右滑动</string>
     <string name="my_account">我的</string>
     <string name="account_profile">账号资料</string>
@@ -545,8 +584,12 @@
     <string name="has_cum">您冲了吗</string>
     <string name="checkin_calendar">打卡日历</string>
     <string name="this_month_checkin">本月打卡</string>
-    <string name="days">%1$d 天</string>
-    <string name="counts">%1$d 次</string>
+    <plurals name="days">
+        <item quantity="other">%1$d 天</item>
+    </plurals>
+    <plurals name="counts">
+        <item quantity="other">%1$d 次</item>
+    </plurals>
     <string name="has_cum_days">共射</string>
     <string name="today_checked">今天已打卡：</string>
     <string name="times">次</string>
@@ -568,9 +611,15 @@
     <string name="great_title">表现出色</string>
     <string name="week_streak_title">周连击</string>
     <string name="keep_going_title">继续加油</string>
-    <string name="achievement_desc_top">本月累计 %1$d 次！你就是传说</string>
-    <string name="achievement_desc_days">本月已打卡 %1$d 天，太厉害了</string>
-    <string name="achievement_desc_streak">最长连续 %1$d 天！保持下去</string>
+    <plurals name="achievement_desc_top">
+        <item quantity="other">本月累计 %1$d 次！你就是传说</item>
+    </plurals>
+    <plurals name="achievement_desc_days">
+        <item quantity="other">本月已打卡 %1$d 天，太厉害了</item>
+    </plurals>
+    <plurals name="achievement_desc_streak">
+        <item quantity="other">最长连续 %1$d 天！保持下去</item>
+    </plurals>
     <string name="achievement_desc_keep">坚持就是胜利，继续打卡吧！</string>
     <string name="checkin_tip">长按日期可清除打卡记录</string>
     <string name="forgot_title">忘记打卡了吗？</string>
@@ -578,7 +627,9 @@
     <string name="forgot_confirm">补上打卡</string>
     <string name="forgot_dismiss">不了谢谢</string>
     <string name="suck_back_title">你要吸回去吗？</string>
-    <string name="suck_back_message">%1$s 已经冲了 %2$d 次\n你真的要吸回去吗？😨</string>
+    <plurals name="suck_back_message">
+        <item quantity="other">%1$s 已经冲了 %2$d 次\n你真的要吸回去吗？😨</item>
+    </plurals>
     <string name="suck_back_confirm">吸回去！</string>
     <string name="suck_back_dismiss">算了</string>
     <string name="suck_back_done">已吸回，请重新积累</string>
@@ -618,11 +669,17 @@
     <string name="no_calendar_app">找不到日历应用</string>
     <string name="egg_three">3 次！你是魔鬼吗？👹</string>
     <string name="egg_four">4 次！功力大成！🧘</string>
-    <string name="egg_round">%1$d 次达成！你是传说！👑</string>
+    <plurals name="egg_round">
+        <item quantity="other">%1$d 次达成！你是传说！👑</item>
+    </plurals>
     <string name="nice_title">NICE</string>
     <string name="streak_title">连续达成</string>
-    <string name="egg_god">%1$d 次…你已经超越人类极限了 🫠</string>
-    <string name="egg_nice">%1$d 次！Nice～ 😏</string>
+    <plurals name="egg_god">
+        <item quantity="other">%1$d 次…你已经超越人类极限了 🫠</item>
+    </plurals>
+    <plurals name="egg_nice">
+        <item quantity="other">%1$d 次！Nice～ 😏</item>
+    </plurals>
     <string name="egg_singles">光棍节快乐…今天不冲吗？😢</string>
     <string name="widget_description">手冲打卡小部件，桌面即可签到</string>
     <string name="add_widget">添加桌面小工具</string>
@@ -646,20 +703,24 @@
     <string name="no_directory_selected">未选择目录，未作变更</string>
     <string name="select_download_folder">选择您的下载文件夹</string>
     <string name="select_folder_message">使用系统文件选择器指定一个文件夹：\n\n✓ 自主选择存储位置\n✓ 下载文件永久保存\n✓ 方便与其他应用共享\n✓ 卸载应用不影响文件\n✓ 支持断点续传\n\n请勿移动、重命名或撤销该文件夹权限，否则需要重新选择目录。建议选择 Downloads 下的新建目录或自定义文件夹。</string>
+    <string name="saf_mode_warning_title">SAF 模式提示</string>
+    <string name="saf_mode_warning">注意：SAF（存储访问框架）模式受 Android 系统限制，视频需经系统文档提供器读取，加载速度会比应用私有目录慢。</string>
     <string name="restore_default_path">恢复默认存储路径</string>
     <string name="restore_default_message">确定要恢复为应用内部存储吗？\n\n● 当前下载的文件不会被移动\n● 后续下载将保存到应用内部\n● 应用卸载后文件将被清除\n● 选择外部路径后，可以使用文件迁移功能移出</string>
     <string name="default_path_restored">已恢复默认存储路径</string>
     <string name="understood">明白了</string>
-    <string name="confirm_import">是否进行导出？</string>
-    <string name="import_warning">导出中请勿关闭 APP，以免造成文件损坏！</string>
-    <string name="import_progress">导出进度</string>
-    <string name="no_exportable_files">私有路径内无可导出文件</string>
-    <string name="importing">正在导出…</string>
-    <string name="import_complete">导出完成，共计%d个</string>
-    <string name="specify_path_first">请先指定一个路径</string>
-    <string name="path_permission_message">目前使用应用内部存储目录或自定义路径为空或权限丢失</string>
-    <string name="pref_export_downloads_title">导出下载项</string>
-    <string name="pref_export_downloads_summary">导出私有下载目录中的所有下载项到自定义目录</string>
+    <string name="confirm_migrate_downloads">开始迁移下载项？</string>
+    <string name="migrate_downloads_warning">应用私有目录中的下载项将迁移至当前自定义下载目录。\n\n迁移过程中请勿关闭 APP，以免造成文件损坏！</string>
+    <string name="migrate_downloads_progress">迁移进度</string>
+    <string name="no_migratable_downloads">私有目录内没有可迁移的下载项</string>
+    <string name="migrating_downloads">正在迁移…</string>
+    <plurals name="migrate_downloads_complete">
+        <item quantity="other">迁移完成，共 %d 个下载项</item>
+    </plurals>
+    <string name="migrate_requires_directory_title">请先设置自定义下载目录</string>
+    <string name="migrate_requires_directory_message">迁移下载项前，需要先设置一个已授权的自定义下载目录（SAF）。请点击「下载路径」选择文件夹并授予访问权限，然后重试。</string>
+    <string name="pref_migrate_downloads_title">迁移下载项</string>
+    <string name="pref_migrate_downloads_summary">将应用私有目录中的下载项迁移至自定义下载目录</string>
     <string name="save_failed_title">保存失败</string>
     <string name="save_failed_message">由于外部存储权限或其他原因，视频信息文件保存失败。\n已自动切换到应用私有路径。\n如果你是卸载重新安装的应用可尝试清理Download/Han1meViewer目录后在设置切换下载位置再试，否则将继续使用私有目录，并请在卸载或清除数据之前移出文件！</string>
     <string name="whats_wrong_with_him">你觉得他咋了？</string>
@@ -722,9 +783,15 @@
     <string name="load_failed_retry">加载失败，请重试</string>
     <string name="refresh_success">刷新成功</string>
     <string name="refresh_failed">刷新失败</string>
-    <string name="video_count">%d部影片</string>
-    <string name="load_complete_with_pages">加载完毕，共%d页</string>
-    <string name="load_complete">加载完毕！</string>
+    <plurals name="video_count">
+        <item quantity="other">%d部影片</item>
+    </plurals>
+    <plurals name="reply_count">
+        <item quantity="other">共 %d 条回复</item>
+    </plurals>
+    <plurals name="load_complete_with_pages">
+        <item quantity="other">加载完毕，共%d页</item>
+    </plurals>
     <string name="mpv_advanced_settings">MPV 播放内核设置</string>
     <string name="mpv_settings_disabled_summary">仅当播放内核为 MPV 播放器时可配置</string>
     <string name="mpv_advanced_settings_summary">配置画质、性能与网络缓存等高级选项</string>
@@ -842,7 +909,6 @@
     <string name="show_watched">显示已观看</string>
     <string name="search_all_results_watched_hidden">当前结果均已观看，已被隐藏</string>
     <string name="search_load_failed_with_reason">加载失败：%1$s</string>
-    <string name="load_failed_with_reason">加载失败：%1$s</string>
     <string name="more">更多</string>
     <string name="announcement">公告</string>
     <string name="announcement_list">公告列表</string>
@@ -852,7 +918,6 @@
     <string name="storage_permission_denied_toast">拒绝后将无法保存下载内容</string>
     <string name="widget_pin_not_supported_manual_add">部分 ROM 不支持引导式添加，请手动添加小组件</string>
     <string name="clarity">清晰度</string>
-    <string name="video_version">版本</string>
     <string name="success_value">成功：%1$s</string>
     <string name="previous_year">上一年</string>
     <string name="next_year">下一年</string>
@@ -913,8 +978,12 @@
     <string name="select_all">全选</string>
     <string name="deselect_all">取消全选</string>
     <string name="move_group">移动分组</string>
-    <string name="confirm_delete_videos">确定要删除 %d 个视频吗？</string>
-    <string name="confirm_move_videos">确定要移动 %1$d 个视频到分组 %2$s 吗？</string>
+    <plurals name="confirm_delete_videos">
+        <item quantity="other">确定要删除 %d 个视频吗？</item>
+    </plurals>
+    <plurals name="confirm_move_videos">
+        <item quantity="other">确定要移动 %1$d 个视频到分组 %2$s 吗？</item>
+    </plurals>
     <string name="cloudflare_ip_block_warning">检测到您的IP归属地为日本，或已被CloudFlare列入黑名单。这并非APP本身的问题，CloudFlare出于安全考虑会定期屏蔽部分高风险IP。建议您尝试切换VPN节点或更换网络环境后重试。</string>
     <string name="cloudflare_network_mismatch">当前网络环境无法通过验证。如果您正在使用内置 hosts 访问，请注意：CloudFlare 验证页面暂不支持通过自定义 hosts 解析，可能导致验证节点与应用主站解析到不同区域，两者访问环境不一致，从而造成验证失败。此问题目前无法解决，建议您切换至更“干净”的 IP 或网络环境后重试。</string>
     <string name="ssl_handshake_error">SSL 安全连接失败，可能是系统时间异常、网络被拦截或证书验证失败。请检查时间设置并切换其他网络环境后重试。</string>
@@ -974,6 +1043,17 @@
     <string name="gesture_volume">音量</string>
     <string name="gesture_progress">进度</string>
     <string name="player_video_load_failed">视频加载失败</string>
+    <string name="player_error_reason">原因：%1$s</string>
+    <string name="player_error_reason_network">网络连接失败</string>
+    <string name="player_error_reason_timeout">连接超时</string>
+    <string name="player_error_reason_source_unavailable">视频地址无效或已失效</string>
+    <string name="player_error_reason_file_not_found">文件不存在或已被删除</string>
+    <string name="player_error_reason_file_corrupted">文件已损坏或不完整</string>
+    <string name="player_error_reason_format_unsupported">视频格式不受支持</string>
+    <string name="player_error_reason_decoding_failed">视频解码失败</string>
+    <string name="player_error_reason_permission_denied">没有权限访问该文件</string>
+    <string name="player_error_reason_drm_protected">视频受版权保护，无法播放</string>
+    <string name="player_error_reason_unknown">未知错误</string>
     <string name="player_click_retry">点击重试</string>
     <string name="player_replay">重新播放</string>
     <string name="not_wifi_tips">当前使用移动网络，继续播放将消耗流量</string>
@@ -1225,4 +1305,81 @@
     <string name="yr_launch_dialog_cta">立即查看</string>
     <string name="yr_launch_dialog_later">稍后再说</string>
 
+    <!-- 关于 -> 最近崩溃（记录只存本机） -->
+    <string name="about_recent_crashes">最近崩溃</string>
+    <string name="about_recent_crashes_none">太好了！最近未发生任何崩溃！</string>
+    <string name="crash_kind_java">Java 崩溃</string>
+    <string name="crash_kind_native">Native 崩溃</string>
+    <string name="crash_kind_anr">应用无响应（ANR）</string>
+    <string name="crash_kind_unknown">未分类崩溃</string>
+    <string name="crash_unknown_title">检测到上次运行期间发生了崩溃，但本机没有可用的堆栈信息。</string>
+    <string name="crash_native_hint">堆栈是未解析的地址，反馈问题时请把详细信息一起复制。</string>
+    <string name="crash_no_detail">（没有堆栈信息）</string>
+    <string name="crash_detail_truncated">……（内容过长，显示已截断；点「复制」可获得完整内容）</string>
+    <string name="crash_detail">详细信息</string>
+    <string name="crash_thread_label">线程：%1$s</string>
+    <string name="crash_process_label">进程：%1$s</string>
+    <string name="crash_time_last_session">上次运行期间</string>
+    <string name="crash_time_just_now">刚刚</string>
+    <string name="crash_copy_record">复制</string>
+    <string name="crash_clear">清除记录</string>
+    <string name="crash_cleared">已清除</string>
+    <plurals name="crash_count">
+        <item quantity="other">共 %1$d 条</item>
+    </plurals>
+    <plurals name="crash_time_minutes_ago">
+        <item quantity="other">%1$d 分钟前</item>
+    </plurals>
+    <plurals name="crash_time_hours_ago">
+        <item quantity="other">%1$d 小时前</item>
+    </plurals>
+    <plurals name="crash_time_days_ago">
+        <item quantity="other">%1$d 天前</item>
+    </plurals>
+    <string name="settings_category_content_filter">内容过滤</string>
+    <string name="settings_category_content_filter_desc">关键词屏蔽与显示方式</string>
+    <string name="keyword_filter_enabled_title">启用关键词屏蔽</string>
+    <string name="keyword_filter_enabled_summary">关闭后暂时不屏蔽任何内容</string>
+    <string name="keyword_filter_hide_title">直接隐藏命中内容</string>
+    <string name="keyword_filter_hide_summary">关闭时使用模糊遮罩；开启后直接隐藏</string>
+    <string name="keyword_filter_titles_title">屏蔽标题</string>
+    <string name="keyword_filter_titles_summary">列表和详情页的标题命中时处理</string>
+    <string name="keyword_filter_tags_title">屏蔽标签</string>
+    <string name="keyword_filter_tags_summary">视频详情页的标签命中时遮罩整个详情</string>
+    <string name="keyword_filter_comments_title">屏蔽评论</string>
+    <string name="keyword_filter_comments_summary">评论内容命中时按上方方式处理</string>
+    <string name="keyword_filter_section_title">屏蔽关键词（%1$d）</string>
+    <string name="keyword_filter_add">添加关键词</string>
+    <string name="keyword_filter_add_summary">每行一个关键词，保存后立即生效</string>
+    <string name="keyword_filter_input_label">关键词</string>
+    <string name="keyword_filter_input_hint">每行一个关键词</string>
+    <string name="keyword_filter_remove">删除关键词「%1$s」</string>
+    <string name="keyword_filter_empty">还没有关键词</string>
+    <string name="keyword_filter_scope_note">关键词按字面匹配，忽略大小写和简繁差异，不使用正则。作用于首页、搜索、订阅、相关推荐，以及视频详情和评论。</string>
+    <string name="keyword_filter_all_results_blocked">当前结果已全部被关键词屏蔽</string>
+    <string name="keyword_blocked_title">标题命中屏蔽关键词</string>
+    <string name="keyword_blocked_tag">标签命中屏蔽关键词：%1$s</string>
+    <string name="keyword_blocked_tag_separator">、</string>
+    <string name="keyword_blocked_comment">评论命中屏蔽关键词</string>
+    <string name="keyword_blocked_detail_title">已屏蔽此内容</string>
+    <string name="keyword_blocked_back">返回上一页</string>
+    <plurals name="keyword_blocked_comments_count">
+        <item quantity="other">已屏蔽 %1$d 条评论</item>
+    </plurals>
+    <string name="batch_download">批量下载</string>
+    <string name="batch_download_selected">已选 %1$d 个</string>
+    <string name="batch_download_quality_title">选择下载画质（%1$d 个视频）</string>
+    <string name="batch_download_quality_highest">最高可用画质</string>
+    <string name="batch_download_start">开始下载</string>
+    <string name="batch_download_deselect_all">取消全选</string>
+    <string name="batch_download_enqueuing_title">正在加入下载队列</string>
+    <string name="batch_download_enqueuing">已处理 %1$d / %2$d 个视频</string>
+    <string name="batch_download_progress_counts">已加入 %1$d，跳过 %2$d，失败 %3$d</string>
+    <string name="batch_download_finished_title">批量加入完成</string>
+    <string name="batch_download_result">新增 %1$d，跳过 %2$d，失败 %3$d</string>
+    <string name="batch_download_added">已加入</string>
+    <string name="batch_download_skipped">已跳过</string>
+    <string name="batch_download_failed">失败</string>
+    <string name="batch_download_already_running">已有批量下载任务正在加入队列，请稍候</string>
+    <string name="batch_download_no_selection">请先选择要下载的视频</string>
 </resources>

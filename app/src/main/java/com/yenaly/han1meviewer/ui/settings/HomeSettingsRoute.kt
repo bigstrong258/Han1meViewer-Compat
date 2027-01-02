@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -44,10 +45,12 @@ import com.yenaly.han1meviewer.base.AppLocale
 import com.yenaly.han1meviewer.constant.HA1_GITHUB_FORUM_URL
 import com.yenaly.han1meviewer.constant.HA1_GITHUB_ISSUE_URL
 import com.yenaly.han1meviewer.constant.HanimeConstants
+import com.yenaly.han1meviewer.logic.network.HUpdater
 import com.yenaly.han1meviewer.logic.prefs.AppSettings
 import com.yenaly.han1meviewer.logic.state.PageState
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
+import com.yenaly.han1meviewer.ui.component.dialog.DialogBody
 import com.yenaly.han1meviewer.ui.component.dialog.LicenseDialog
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
@@ -106,6 +109,11 @@ fun SettingsCategoryRouteScreen(
             return
         }
 
+        SettingsCategory.ContentFilter -> {
+            ContentFilterSettingsRouteScreen()
+            return
+        }
+
         else -> Unit
     }
 
@@ -143,22 +151,22 @@ fun SettingsCategoryRouteScreen(
         listOf(
             LauncherItem(
                 name = hanimeAppName,
-                iconRes = R.drawable.ic_launcher_new,
+                iconRes = R.drawable.ic_launcher_preview_new,
                 alias = "com.yenaly.han1meviewer.LauncherAliasDefault",
             ),
             LauncherItem(
                 name = fakeNameCalc,
-                iconRes = R.drawable.ic_launcher_calc,
+                iconRes = R.drawable.ic_launcher_preview_calc,
                 alias = "com.yenaly.han1meviewer.LauncherFakeCalc",
             ),
             LauncherItem(
                 name = fakeNameCornhub,
-                iconRes = R.drawable.ic_launcher_cornhub,
+                iconRes = R.drawable.ic_launcher_preview_cornhub,
                 alias = "com.yenaly.han1meviewer.LauncherFakeCornhub",
             ),
             LauncherItem(
                 name = fakeNameXXT,
-                iconRes = R.drawable.ic_launcher_xxt,
+                iconRes = R.drawable.ic_launcher_preview_xxt,
                 alias = "com.yenaly.han1meviewer.LauncherFakeXxt",
             ),
         )
@@ -175,8 +183,12 @@ fun SettingsCategoryRouteScreen(
         when (val state = versionState) {
             is PageState.Error -> {
                 // 更新模块会把「限额耗尽 / 密钥失效 / 网络异常」等具体原因带在异常里，
-                // 优先展示具体原因，拿不到才回退到笼统的「检查更新失败，点击重试」
-                state.throwable.message?.takeIf { it.isNotBlank() }
+                // 优先展示本地化后的可读原因；GitHub 原始响应体只写入诊断日志，
+                // 不在界面上原样展示，拿不到分类信息才回退到异常原文/通用文案
+                HUpdater.errorMessage(state.throwable)
+                    ?.takeIf { it.isNotBlank() }
+                    ?.toString()
+                    ?: state.throwable.message?.takeIf { it.isNotBlank() }
                     ?: context.getString(R.string.check_update_failed)
             }
 
@@ -276,11 +288,13 @@ fun SettingsCategoryRouteScreen(
         onIgnoreSystemDisplaySizeChange = viewModel::setIgnoreSystemDisplaySize,
         onAutoHideBottomNavBarChange = viewModel::setAutoHideBottomNavBar,
         onCheckUpdate = {
-            val currentVersion = versionState
-            if (currentVersion is PageState.Success && currentVersion.info != null) {
-                activity.appSession.showUpdateDialogIfAvailable()
-            } else {
-                activity.appSession.getLatestVersion(forceShow = true)
+            when (val currentVersion = versionState) {
+                is PageState.Loading -> Unit
+                is PageState.Success if currentVersion.info != null -> {
+                    activity.appSession.showUpdateDialogIfAvailable()
+                }
+
+                else -> activity.appSession.getLatestVersion(forceShow = true)
             }
         },
         onUpdatePopupIntervalDaysChange = viewModel::setUpdatePopupIntervalDays,
@@ -342,6 +356,8 @@ fun SettingsCategoryRouteScreen(
         val analyticsMessage = remember(analyticsHtml) {
             AnnotatedString.fromHtml(analyticsHtml)
         }
+
+        val windowHeightPx = LocalWindowInfo.current.containerSize.height
         // 点外部不能算"拒绝"
         ConfirmDialog(
             visible = true,
@@ -350,7 +366,7 @@ fun SettingsCategoryRouteScreen(
             confirmText = stringResource(R.string.ok),
             dismissText = stringResource(R.string.deny),
             cancelable = false,
-            content = { Text(text = analyticsMessage) },
+            content = { DialogBody(windowHeightPx) { Text(text = analyticsMessage) } },
             onConfirm = { dialog = null },
             onDismiss = {
                 viewModel.setAnalyticsEnabled(false)
@@ -439,7 +455,8 @@ private fun buildHomeSettingsUiState(
     val home = settings.home
     val misc = settings.misc
     val update = settings.update
-    val currentItem = launcherItems.find { it.alias == misc.fakeLauncherIcon } ?: launcherItems.first()
+    val currentItem =
+        launcherItems.find { it.alias == misc.fakeLauncherIcon } ?: launcherItems.first()
     val videoLanguageLabel = when (player.videoLanguage) {
         "zht" -> context.getString(R.string.traditional_chinese)
         "zhs" -> context.getString(R.string.simplified_chinese)

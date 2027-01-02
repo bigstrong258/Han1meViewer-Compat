@@ -1,11 +1,13 @@
 package com.yenaly.han1meviewer.ui.activity
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.util.Log
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -14,8 +16,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.yenaly.han1meviewer.R
-import com.yenaly.han1meviewer.constant.USER_AGENT
 import com.yenaly.han1meviewer.base.BaseActivity
+import com.yenaly.han1meviewer.constant.USER_AGENT
 import com.yenaly.han1meviewer.logic.prefs.AppDataStore
 import com.yenaly.han1meviewer.ui.account.screen.login.CloudflareScreen
 import com.yenaly.han1meviewer.ui.theme.HanimeTheme
@@ -33,6 +35,7 @@ class CloudflareActivity : BaseActivity() {
 
     private val progressState = mutableIntStateOf(0)
     private val tipTextState = mutableStateOf("")
+    private val isRefreshingState = mutableStateOf(false)
     private val isPreparingWebViewState = mutableStateOf(true)
     private val activeWebViewState = mutableStateOf<WebView?>(null)
     private val webViewErrorState = mutableStateOf<String?>(null)
@@ -63,6 +66,13 @@ class CloudflareActivity : BaseActivity() {
                 CloudflareScreen(
                     progress = progressState.intValue,
                     tipText = tipTextState.value,
+                    isRefreshing = isRefreshingState.value,
+                    onRefresh = {
+                        webView?.let { view ->
+                            isRefreshingState.value = true
+                            view.reload()
+                        }
+                    },
                     onClose = { finish() },
                     isPreparingWebView = isPreparingWebViewState.value ||
                         (activeWebViewState.value == null && webViewErrorState.value == null),
@@ -89,6 +99,7 @@ class CloudflareActivity : BaseActivity() {
             activeWebViewState.value = wv
         }.onFailure { error ->
             Log.e("CloudflareActivity", "Failed to initialize WebView", error)
+            isRefreshingState.value = false
             if (usedBundled) {
                 WebViewUpgradeUtil.markBundledWebViewFailed(this, error)
                 webViewErrorState.value = getString(R.string.webview_init_failed_fallback_restart)
@@ -117,6 +128,28 @@ class CloudflareActivity : BaseActivity() {
             }
 
             webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                    progressState.intValue = 0
+                    super.onPageStarted(view, url, favicon)
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    progressState.intValue = 100
+                    isRefreshingState.value = false
+                    super.onPageFinished(view, url)
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?,
+                ) {
+                    if (request?.isForMainFrame == true) {
+                        progressState.intValue = 100
+                        isRefreshingState.value = false
+                    }
+                }
+
                 override fun shouldOverrideUrlLoading(
                     view: WebView?,
                     request: WebResourceRequest?,

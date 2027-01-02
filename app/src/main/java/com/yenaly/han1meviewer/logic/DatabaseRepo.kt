@@ -315,11 +315,21 @@ object DatabaseRepo {
         suspend fun updateProgress(videoCode: String, quality: String, downloadedLength: Long) =
             hanimeDownloadDao.updateProgress(videoCode, quality, downloadedLength)
 
+        suspend fun updateVideoUri(videoCode: String, quality: String, videoUri: String) =
+            hanimeDownloadDao.updateVideoUri(videoCode, quality, videoUri)
+
         suspend fun updateCoverUrl(videoCode: String, coverUrl: String) =
             hanimeDownloadDao.updateCoverUrl(videoCode, coverUrl)
 
         suspend fun updateState(videoCode: String, quality: String, state: DownloadState) =
             hanimeDownloadDao.updateState(videoCode, quality, state)
+
+        suspend fun updateStateIf(
+            videoCode: String,
+            quality: String,
+            state: DownloadState,
+            expectedState: DownloadState,
+        ) = hanimeDownloadDao.updateStateIf(videoCode, quality, state, expectedState)
 
         suspend fun finishState(
             videoCode: String,
@@ -340,6 +350,26 @@ object DatabaseRepo {
 
         suspend fun findGroupByName(name: String)=
             downloadGroupDao.getGroupByName(name)
+
+        data class ResolvedDownloadGroup(
+            val id: Int,
+            val createdName: String?,
+        )
+
+        /**
+         * 按名称复用已有下载分组；不存在则创建。
+         *
+         * 单视频自动分组与批量入队共用这一流程，[createdName] 仅在新分组刚创建时非空。
+         */
+        suspend fun resolveGroupByName(rawName: String?): ResolvedDownloadGroup? {
+            val groupName = rawName?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            val existing = findGroupByName(groupName)
+            val id = existing?.id ?: createNewGroup(groupName).toInt()
+            return ResolvedDownloadGroup(
+                id = id,
+                createdName = groupName.takeIf { existing == null },
+            )
+        }
 
         suspend fun updateVideoGroup(videoCode: String, newGroupId: Int)=
             hanimeDownloadDao.updateVideoGroup(videoCode, newGroupId)

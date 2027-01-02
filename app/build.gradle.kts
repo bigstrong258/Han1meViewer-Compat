@@ -38,7 +38,7 @@ android {
         applicationId = "com.yenaly.han1meviewer"
         minSdk = property("min.sdk")?.toString()?.toIntOrNull()
         targetSdk = property("target.sdk")?.toString()?.toIntOrNull()
-        val (code, name) = createVersion(major = 1, minor = 7, patch = 0)
+        val (code, name) = createVersion(major = 1, minor = 7, patch = 7)
         versionCode = code
         versionName = name
 
@@ -69,6 +69,7 @@ android {
         abi {
             isEnable = (gradle.startParameter.taskRequests.toString().contains("Release"))
             reset()
+            //noinspection ChromeOsAbiSupport
             include("arm64-v8a")
             isUniversalApk = false
         }
@@ -98,7 +99,7 @@ android {
     }
     buildFeatures {
         buildConfig = true
-        compose  =  true
+        compose = true
     }
     androidResources {
         // 只打包应用自身支持的语言（默认繁中在无修饰符的 values/ 中，始终保留）。
@@ -227,6 +228,7 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.analytics)
     implementation(libs.firebase.crashlytics)
+    implementation(libs.firebase.crashlytics.ndk)
     implementation(libs.firebase.perf)
     implementation(libs.firebase.config)
     debugImplementation(libs.androidx.ui.test.manifest)

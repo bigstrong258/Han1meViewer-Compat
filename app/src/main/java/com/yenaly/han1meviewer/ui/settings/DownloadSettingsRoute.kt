@@ -32,9 +32,9 @@ import com.yenaly.han1meviewer.logic.prefs.AppSettings
 import com.yenaly.han1meviewer.ui.activity.MainActivity
 import com.yenaly.han1meviewer.ui.component.dialog.ConfirmDialog
 import com.yenaly.han1meviewer.ui.component.dialog.ImportProgressDialog
+import com.yenaly.han1meviewer.ui.component.dialog.TripleButtonDialog
 import com.yenaly.han1meviewer.ui.component.feedback.GlobalToasts
 import com.yenaly.han1meviewer.ui.component.feedback.UiEffectHost
-import com.yenaly.han1meviewer.ui.component.dialog.TripleButtonDialog
 import com.yenaly.han1meviewer.ui.navigation.settings.toDownloadCountLimitPrettyString
 import com.yenaly.han1meviewer.ui.navigation.settings.toDownloadSpeedPrettyString
 import com.yenaly.han1meviewer.ui.settings.screen.DownloadSettingsScreen
@@ -47,8 +47,8 @@ private sealed interface DownloadDialog {
     data object DownloadPath : DownloadDialog
     data object RestoreDefaultConfirm : DownloadDialog
     data object StoragePermission : DownloadDialog
-    data object ImportConfirm : DownloadDialog
-    data object ImportPathHint : DownloadDialog
+    data object MigrateConfirm : DownloadDialog
+    data object MigratePathHint : DownloadDialog
 }
 
 @Composable
@@ -60,18 +60,21 @@ fun DownloadSettingsRouteScreen(
     val viewModel: DownloadSettingsViewModel = hiltViewModel()
     UiEffectHost(effects = viewModel.effects)
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    // 本页对话框互斥，用一个 sealed 状态代替一组布尔；导入进度是独立的过程态
+    // 本页对话框互斥，用一个 sealed 状态代替一组布尔；迁移进度是独立的过程态
     var dialog by remember { mutableStateOf<DownloadDialog?>(null) }
-    var importInProgress by remember { mutableStateOf(false) }
-    var importMigrated by remember { mutableIntStateOf(0) }
-    var importTotal by remember { mutableIntStateOf(0) }
+    var migrationInProgress by remember { mutableStateOf(false) }
+    var migratedCount by remember { mutableIntStateOf(0) }
+    var migrationTotal by remember { mutableIntStateOf(0) }
     val uiState = remember(settings, context) { buildDownloadSettingsUiState(settings, context) }
 
     val noDirectorySelected = stringResource(R.string.no_directory_selected)
     val directoryPickerUnavailable = stringResource(R.string.directory_picker_unavailable)
     val storagePermissionDenied = stringResource(R.string.storage_permission_denied_toast)
-    val noExportableFiles = stringResource(R.string.no_exportable_files)
+    val noMigratableDownloads = stringResource(R.string.no_migratable_downloads)
     val permissionError = stringResource(R.string.permission_error)
+    val safModeWarning = stringResource(R.string.saf_mode_warning)
+    val selectFolderMessage =
+        stringResource(R.string.select_folder_message) + "\n\n⚠ $safModeWarning"
 
     val openDirectoryPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -114,14 +117,14 @@ fun DownloadSettingsRouteScreen(
         maxDownloadSpeedLimitIndex = SpeedLimitInterceptor.SPEED_BYTES.lastIndex,
         onOpenDownloadPath = { dialog = DownloadDialog.DownloadPath },
         onRestoreDefaultPath = { },
-        onImportDownloadedFiles = {
+        onMigrateDownloads = {
             dialog = if (!settings.download.usePrivateStorage &&
                 !settings.download.safTreeUri.isNullOrBlank() &&
                 SafFileManager.checkSafPermissions(context)
             ) {
-                DownloadDialog.ImportConfirm
+                DownloadDialog.MigrateConfirm
             } else {
-                DownloadDialog.ImportPathHint
+                DownloadDialog.MigratePathHint
             }
         },
         onDownloadCountLimitChange = viewModel::setCountLimit,
@@ -134,7 +137,7 @@ fun DownloadSettingsRouteScreen(
         TripleButtonDialog(
             visible = dialog == DownloadDialog.DownloadPath,
             title = stringResource(R.string.select_download_folder),
-            message = stringResource(R.string.select_folder_message),
+            message = selectFolderMessage,
             negativeText = stringResource(R.string.cancel),
             neutralText = stringResource(R.string.restore_default_path),
             positiveText = stringResource(R.string.ok),
@@ -157,7 +160,7 @@ fun DownloadSettingsRouteScreen(
         ConfirmDialog(
             visible = dialog == DownloadDialog.DownloadPath,
             title = stringResource(R.string.select_download_folder),
-            message = stringResource(R.string.select_folder_message),
+            message = selectFolderMessage,
             confirmText = stringResource(R.string.ok),
             dismissText = stringResource(R.string.cancel),
             onConfirm = {
@@ -202,34 +205,43 @@ fun DownloadSettingsRouteScreen(
     )
 
     ConfirmDialog(
-        visible = dialog == DownloadDialog.ImportConfirm,
-        title = stringResource(R.string.confirm_import),
-        message = stringResource(R.string.import_warning),
+        visible = dialog == DownloadDialog.MigrateConfirm,
+        title = stringResource(R.string.confirm_migrate_downloads),
+        message = stringResource(R.string.migrate_downloads_warning),
         confirmText = stringResource(R.string.ok),
         dismissText = stringResource(R.string.cancel),
         onConfirm = {
             dialog = null
-            importInProgress = true
-            importMigrated = 0
-            importTotal = 0
+            migrationInProgress = true
+            migratedCount = 0
+            migrationTotal = 0
             SafFileManager.migratePrivateToSaf(context) { migrated, total ->
                 when (total) {
                     0 -> {
-                        importInProgress = false
-                        GlobalToasts.show(noExportableFiles, level = GlobalToasts.ToastLevel.INFO)
+                        migrationInProgress = false
+                        GlobalToasts.show(
+                            noMigratableDownloads,
+                            level = GlobalToasts.ToastLevel.INFO
+                        )
                     }
 
                     -1 -> {
-                        importInProgress = false
+                        migrationInProgress = false
                         GlobalToasts.show(permissionError, level = GlobalToasts.ToastLevel.ERROR)
                     }
 
                     else -> {
-                        importMigrated = migrated
-                        importTotal = total
+                        migratedCount = migrated
+                        migrationTotal = total
                         if (migrated == total) {
-                            importInProgress = false
-                            GlobalToasts.show(resources.getString(R.string.import_complete, total), level = GlobalToasts.ToastLevel.SUCCESS)
+                            migrationInProgress = false
+                            GlobalToasts.show(
+                                resources.getQuantityString(
+                                    R.plurals.migrate_downloads_complete,
+                                    total,
+                                    total
+                                ), level = GlobalToasts.ToastLevel.SUCCESS
+                            )
                         }
                     }
                 }
@@ -238,34 +250,37 @@ fun DownloadSettingsRouteScreen(
         onDismiss = { dialog = null },
     )
 
-    if (dialog == DownloadDialog.ImportPathHint) {
+    if (dialog == DownloadDialog.MigratePathHint) {
         ConfirmDialog(
             visible = true,
-        title = stringResource(R.string.specify_path_first),
-        message = null,
-        confirmText = stringResource(R.string.understood),
-        dismissText = null,
-        onConfirm = { dialog = null },
-        onDismiss = { dialog = null },
-        cancelable = true,
-        content = {
-            Text(stringResource(R.string.path_permission_message))
-        },
-    )
+            title = stringResource(R.string.migrate_requires_directory_title),
+            message = null,
+            confirmText = stringResource(R.string.understood),
+            dismissText = null,
+            onConfirm = { dialog = null },
+            onDismiss = { dialog = null },
+            cancelable = true,
+            content = {
+                Text(stringResource(R.string.migrate_requires_directory_message))
+            },
+        )
     }
 
-    if (importInProgress) {
+    if (migrationInProgress) {
         ImportProgressDialog(
             visible = true,
-            title = stringResource(R.string.import_progress),
-            statusText = stringResource(R.string.importing),
-            imported = importMigrated,
-            total = importTotal,
+            title = stringResource(R.string.migrate_downloads_progress),
+            statusText = stringResource(R.string.migrating_downloads),
+            imported = migratedCount,
+            total = migrationTotal,
         )
     }
 }
 
-private fun buildDownloadSettingsUiState(settings: AppSettings, context: Context): DownloadSettingsUiState {
+private fun buildDownloadSettingsUiState(
+    settings: AppSettings,
+    context: Context
+): DownloadSettingsUiState {
     val download = settings.download
     val speedIndex = download.speedLimitIndex
     // 路径摘要：私有存储显示应用的外部私有目录，公共存储显示用户选定目录的名称
@@ -284,5 +299,6 @@ private fun buildDownloadSettingsUiState(settings: AppSettings, context: Context
             .toDownloadSpeedPrettyString(context),
         downloadAutoGroup = download.autoGroup,
         collapseDownloadedGroup = download.collapseDownloadedGroup,
+        isSafMode = !download.usePrivateStorage,
     )
 }
