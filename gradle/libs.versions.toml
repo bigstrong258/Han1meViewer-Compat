@@ -10,7 +10,7 @@ crashx = "7.0.1"
 kotlin = "2.5.0"
 materialIconsCore = "1.7.8"
 serializationPlugin = "2.5.0"
-ksp = "2.3.15"
+ksp = "2.3.16"
 # Dependencies
 coreKtx = "1.19.1"
 appcompat = "1.8.0"
